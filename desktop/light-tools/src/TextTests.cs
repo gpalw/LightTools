@@ -103,6 +103,17 @@ namespace LightTools
                 Invalid(delegate { Parse("[" + String.Join(",", Enumerable.Repeat("0", JsonSpans.MaxNodes).ToArray()) + "]"); });
                 using (CancellationTokenSource cancelled = new CancellationTokenSource()) { cancelled.Cancel(); try { JsonSpans.Parse(Sample, cancelled.Token); throw new Exception("cancel ignored"); } catch (OperationCanceledException) { } }
             });
+            test("text window opens inside the monitor work area even with oversized preferred dimensions", delegate
+            {
+                using (TextWindow window = new TextWindow())
+                {
+                    Rectangle workArea = Screen.PrimaryScreen.WorkingArea;
+                    window.ClientSize = new Size(window.ClientSize.Width, workArea.Height + 100);
+                    window.Show(); Pump(100);
+                    Need(workArea.Contains(window.Bounds), "text window is clipped: " + window.Bounds + " does not fit " + workArea);
+                    window.Close();
+                }
+            });
             test("visible JSON syntax colours distinguish keys strings numbers booleans and null", delegate
             {
                 using (TextWindow window = new TextWindow())

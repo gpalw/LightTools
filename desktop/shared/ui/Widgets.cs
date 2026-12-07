@@ -408,6 +408,15 @@ namespace LightUi
         {
             form.AutoScaleMode = AutoScaleMode.None; form.Font = Theme.Body; form.BackColor = Theme.Window; form.ForeColor = Theme.Text;
             form.StartPosition = FormStartPosition.CenterScreen; form.ClientSize = Theme.S(client.Width, client.Height);
+            form.Load += delegate
+            {
+                if (form.StartPosition != FormStartPosition.CenterScreen) return;
+                Rectangle area = Screen.FromControl(form).WorkingArea;
+                if (form.Width <= area.Width && form.Height <= area.Height) return;
+                form.MinimumSize = new Size(Math.Min(form.MinimumSize.Width, area.Width), Math.Min(form.MinimumSize.Height, area.Height));
+                Size fit = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
+                form.SetBounds(area.X + (area.Width - fit.Width) / 2, area.Y + (area.Height - fit.Height) / 2, fit.Width, fit.Height);
+            };
         }
         internal static Label Text(string text, Font font, Color color)
         { return new Label { Text = text, Font = font, ForeColor = color, AutoSize = true, BackColor = Color.Transparent, Margin = Theme.S(0, 0, 0, 6) }; }
