@@ -26,3 +26,4 @@
 - 2026-12-07 · Codex · O-002 完成。PR #3 合入 `811f764`，本机 113 项回归和三个 Windows CI 通过。临时 tag 验证了未发布的草稿、便携包与 SHA-256，验证后清理。
 - 2026-12-07 · Codex · O-007 完成。MIT 许可证随 PR #4 合入 `57a1eaf`，便携包内 LICENSE 已校验。
 - 2026-12-07 · PO · 按 D-008 重写 AGENTS.md 为强制规范；队列中待执行任务补齐测试归属、接口约定和三段验收标准；新增 O-010（切换新流程）、U-003、U-004；Codex、Gemini 启动指令放入 docs/prompts/。
+- 2026-12-07 · Codex · O-010 完成。PR #5 原样合入 `38f587a`，三个 Windows CI、评审规则检查和本机回归通过。已建立 `restate-ok`、`po-approved`、`large-change` 并配置本仓库提交署名为 Codex，后续交付走评审分支和 PO 审批。
