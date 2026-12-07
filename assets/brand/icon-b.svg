@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <!-- LightTools Icon Concept B: Layered Utility Deck (256px Master) -->
+  <!-- Back tucked card -->
+  <rect x="58" y="22" width="140" height="30" rx="15" fill="#0E8A68"/>
+  <!-- Middle active mint card -->
+  <rect x="34" y="66" width="188" height="32" rx="16" fill="#31D69D"/>
+  <!-- Front main tool card -->
+  <rect x="16" y="112" width="224" height="122" rx="30" fill="#1C2127" stroke="#0E8A68" stroke-width="6"/>
+  <!-- Minimal utility panel glyphs inside front card -->
+  <rect x="46" y="145" width="52" height="56" rx="14" fill="#31D69D"/>
+  <rect x="116" y="149" width="94" height="20" rx="10" fill="#F4F5F7"/>
+  <rect x="116" y="181" width="62" height="16" rx="8" fill="#0E8A68"/>
+</svg>

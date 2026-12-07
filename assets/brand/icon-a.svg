@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <!-- LightTools Icon Concept A: Modular L-Grid Bento (256px Master) -->
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="#1C2127" stroke="#0E8A68" stroke-width="6"/>
+  <!-- Top-left vertical module -->
+  <rect x="52" y="52" width="44" height="92" rx="16" fill="#F4F5F7"/>
+  <!-- Bottom-left corner anchor -->
+  <rect x="52" y="160" width="44" height="44" rx="16" fill="#0E8A68"/>
+  <!-- Bottom-right horizontal module -->
+  <rect x="112" y="160" width="92" height="44" rx="16" fill="#F4F5F7"/>
+  <!-- Top-right active mint tool module -->
+  <circle cx="158" cy="98" r="46" fill="#31D69D"/>
+</svg>

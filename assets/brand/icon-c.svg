@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <!-- LightTools Icon Concept C: Four-Module Pinwheel Hub (256px Master) -->
+  <circle cx="128" cy="128" r="116" fill="#0E8A68"/>
+  <!-- Four rotational geometric capsules representing the 4 lightweight tools -->
+  <!-- Top horizontal -->
+  <rect x="64" y="48" width="80" height="44" rx="22" fill="#F4F5F7"/>
+  <!-- Right vertical (mint) -->
+  <rect x="164" y="64" width="44" height="80" rx="22" fill="#31D69D"/>
+  <!-- Bottom horizontal -->
+  <rect x="112" y="164" width="80" height="44" rx="22" fill="#F4F5F7"/>
+  <!-- Left vertical (mint) -->
+  <rect x="48" y="112" width="44" height="80" rx="22" fill="#31D69D"/>
+  <!-- Precision center core -->
+  <circle cx="128" cy="128" r="18" fill="#1C2127"/>
+</svg>
