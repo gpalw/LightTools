@@ -4,9 +4,9 @@
 
 ## 获取源码
 
-源码版本：**1.2.0-text.20261207**，记录在 [VERSION](VERSION)。仅截图常驻，其他工具按需加载；包含本地图片转换，以及 JSON / Base64 日常处理。
+源码版本见 [VERSION](VERSION)。仅截图常驻，其他工具按需加载，包含本地图片转换和 JSON / Base64 处理。
 
-此源码构建的产品版本为 `1.2.0.0`。旧交付 EXE 的属性可能显示 `0.0.0.0`；源码版本仍以 VERSION 与 Git 提交 SHA 为准。历史基线记录见 [BASELINE.md](BASELINE.md)。
+主窗口显示 VERSION 中的版本号，EXE 的产品版本同时带有构建时的 Git 提交短号。历史内部版本见 [BASELINE.md](BASELINE.md)。
 
 在 Windows PowerShell 中执行：
 

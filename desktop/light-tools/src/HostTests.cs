@@ -34,6 +34,13 @@ namespace LightTools
             test("one startup shortcut validates exact executable and arguments",delegate{LightAudio.StartupRegistration startup=new LightAudio.StartupRegistration(Path.Combine(root,"Startup"),"LightTools","轻工具");startup.Enable(Application.ExecutablePath);if(!startup.IsEnabled(Application.ExecutablePath))throw new Exception("bad target");if(Path.GetFileName(startup.ShortcutPath)!="LightTools.lnk")throw new Exception("bad name");startup.Disable();if(startup.IsEnabled(Application.ExecutablePath))throw new Exception("not removed");});
             test("extensible tray catalog has at most two levels",delegate{using(ContextMenuStrip m=Host.BuildMenu(new ILightTool[]{new FixtureTool(),new FixtureTool()},delegate{},delegate{})){if(m.Items.Count!=5)throw new Exception("missing module");foreach(ToolStripItem item in m.Items){ToolStripMenuItem group=item as ToolStripMenuItem;if(group!=null)foreach(ToolStripItem child in group.DropDownItems)if(child is ToolStripMenuItem&&((ToolStripMenuItem)child).DropDownItems.Count!=0)throw new Exception("third level");}}});
             test("legacy CLI actions route to correct modules",delegate{if(Program.Route(new[]{"--capture"})!=1||Program.Route(new[]{"--history"})!=2||Program.Route(new[]{"--toggle"})!=3||Program.Route(new[]{"--audio"})!=4||Program.Route(new[]{"--ai-settings"})!=5||Program.Route(new[]{"--quit"})!=9)throw new Exception("route mismatch");});
+            test("home displays VERSION while the assembly reports VERSION plus Git commit", delegate
+            {
+                if (Application.ProductVersion != ProductInfo.Version + "+" + ProductInfo.Commit) throw new Exception("assembly product version mismatch");
+                using (var home = new HomeWindow(new[] { new FixtureTool() }, delegate { }))
+                    if (!home.Controls.OfType<Label>().Any(label => label.Text.EndsWith(" · v" + ProductInfo.Version, StringComparison.Ordinal)))
+                        throw new Exception("home display version mismatch");
+            });
             string previous=LightCapture.AiSettingsStore.SharedPath;
             try
             {

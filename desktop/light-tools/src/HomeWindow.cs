@@ -30,7 +30,7 @@ namespace LightTools
             for (int i = 0; i < tools.Length; i++) grid.Controls.Add(Card(tools[i]), i % 2, i / 2);
 
             Label footer = new Label { Dock = DockStyle.Bottom, Height = Theme.S(40), Padding = Theme.S(28, 0, 28, 8), ForeColor = Theme.TextFaint, Font = Theme.Small, TextAlign = ContentAlignment.MiddleLeft,
-                Text = "托盘图标右键可打开全部功能 · v" + Application.ProductVersion };
+                Text = "托盘图标右键可打开全部功能 · v" + ProductInfo.Version };
             Controls.Add(grid); Controls.Add(footer); Controls.Add(header);
         }
 
