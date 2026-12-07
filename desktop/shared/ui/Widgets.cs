@@ -407,6 +407,7 @@ namespace LightUi
         internal static void Window(Form form, Size client)
         {
             form.AutoScaleMode = AutoScaleMode.None; form.Font = Theme.Body; form.BackColor = Theme.Window; form.ForeColor = Theme.Text;
+            AppIcons.SetWindowIcon(form);
             form.StartPosition = FormStartPosition.CenterScreen; form.ClientSize = Theme.S(client.Width, client.Height);
             form.Load += delegate
             {

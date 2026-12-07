@@ -15,6 +15,11 @@ namespace LightTools
             public ToolAction[] Actions {get{return new[]{new ToolAction("运行",delegate{})};}}
             public Control CreateSettings(){return Shell.Column();}public void SaveSettings(){}public void Dispose(){}
         }
+        private static Color IconDot(Icon icon)
+        {
+            using (Bitmap bitmap = icon.ToBitmap())
+                return bitmap.GetPixel(bitmap.Width * 5 / 8, bitmap.Height * 3 / 8);
+        }
         internal static int Run(string root, bool textOnly = false)
         {
             Directory.CreateDirectory(root);List<string> report=new List<string>();int failures=0;
@@ -40,6 +45,25 @@ namespace LightTools
                 using (var home = new HomeWindow(new[] { new FixtureTool() }, delegate { }))
                     if (!home.Controls.OfType<Label>().Any(label => label.Text.EndsWith(" · v" + ProductInfo.Version, StringComparison.Ordinal)))
                         throw new Exception("home display version mismatch");
+            });
+            test("Windows extracts the suite icon from all three EXEs and the tray indicator changes colour", delegate
+            {
+                Color mint = Color.FromArgb(0x31, 0xD6, 0x9D);
+                Color red = Color.FromArgb(0xFF, 0x59, 0x67);
+                foreach (string name in new[] { "LightTools.exe", "LightCapture.exe", "LightAudio.exe" })
+                {
+                    string target = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), name);
+                    using (Icon icon = Icon.ExtractAssociatedIcon(target))
+                        if (icon == null || IconDot(icon).ToArgb() != mint.ToArgb()) throw new Exception("Missing executable brand icon: " + name);
+                }
+                using (Icon idle = LightUi.AppIcons.Load(false, new Size(16, 16)))
+                using (Icon recording = LightUi.AppIcons.Load(true, new Size(16, 16)))
+                using (var home = new HomeWindow(new[] { new FixtureTool() }, delegate { }))
+                {
+                    if (idle == null || recording == null || IconDot(idle).ToArgb() != mint.ToArgb() ||
+                        IconDot(recording).ToArgb() != red.ToArgb() || IconDot(home.Icon).ToArgb() != mint.ToArgb())
+                        throw new Exception("Missing application, window or recording icon");
+                }
             });
             string previous=LightCapture.AiSettingsStore.SharedPath;
             try
