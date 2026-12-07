@@ -105,7 +105,7 @@ namespace LightTools
         private Toolkit toolkit;
         private CaptureTool capture;
         private NotifyIcon tray;
-        private Icon icon;
+        private Icon icon, recordingIcon;
         private ContextMenuStrip menu;
         private ToolStripMenuItem record;
         private Form home;
@@ -125,7 +125,10 @@ namespace LightTools
                 capture.App.SettingsRequested = OpenSettings;
                 capture.App.BeforeCapture = delegate { if (home != null) home.Hide(); if (settings != null) settings.Hide(); };
                 LightCapture.AiUi.SettingsRequested = delegate { OpenSettings("api"); };
-                icon = CreateIcon(); menu = BuildMenu(toolkit.Modules, delegate { OpenSettings("general"); }, RequestExit);
+                icon = LightUi.AppIcons.Load(false, SystemInformation.SmallIconSize);
+                recordingIcon = LightUi.AppIcons.Load(true, SystemInformation.SmallIconSize);
+                if (icon == null || recordingIcon == null) throw new InvalidOperationException("轻工具图标资源缺失。");
+                menu = BuildMenu(toolkit.Modules, delegate { OpenSettings("general"); }, RequestExit);
                 menu.Items.Insert(0, new ToolStripMenuItem("打开轻工具", null, delegate { OpenHome(); }) { Font = LightUi.Theme.Strong });
                 LightUi.Kit.Menu(menu);
                 record = ((ToolStripMenuItem)menu.Items[2]).DropDownItems[0] as ToolStripMenuItem;
@@ -153,6 +156,7 @@ namespace LightTools
         {
             record.Text = toolkit.Audio.Recording ? "停止并保存 · Alt+V" : toolkit.Audio.Busy ? "正在保存…" : "开始录音 · Alt+V";
             record.Enabled = toolkit.Audio.Recording || !toolkit.Audio.Busy;
+            tray.Icon = toolkit.Audio.Recording ? recordingIcon : icon;
             tray.Text = toolkit.Audio.Recording ? "轻工具 · 正在录音 · Alt+V 停止" : "轻工具 · Alt+A 截图 / Alt+V 录音";
         }
         internal void Dispatch(int code)
@@ -168,15 +172,6 @@ namespace LightTools
             else if (code == 8) toolkit.Text.Open();
             else if (code == 6) File.WriteAllLines(Path.Combine(Program.DataDir, "runtime.txt"), toolkit.DiagnosticState().Concat(new[] { "tray=" + tray.Visible, "Alt+A=" + capture.App.HotkeyInstalled, "Alt+V=" + audioHotkey, "startup=" + Program.Startup.IsEnabled(Application.ExecutablePath), "shared-api=" + LightCapture.AiSettingsStore.CurrentUser().PathName }));
             else OpenHome();
-        }
-        private static Icon CreateIcon()
-        {
-            using (Bitmap b = new Bitmap(32, 32))
-            {
-                using (Graphics g = Graphics.FromImage(b)) using (Pen p = new Pen(Color.FromArgb(80, 208, 180), 3))
-                { g.Clear(Color.Transparent); g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.DrawRectangle(p, 3, 3, 11, 11); g.DrawRectangle(p, 19, 3, 10, 11); g.DrawRectangle(p, 3, 19, 11, 10); g.DrawLine(p, 20, 24, 20, 28); g.DrawLine(p, 24, 19, 24, 29); g.DrawLine(p, 28, 22, 28, 28); }
-                IntPtr handle = b.GetHicon(); try { return (Icon)Icon.FromHandle(handle).Clone(); } finally { LightAudio.Native.DestroyIcon(handle); }
-            }
         }
         private void OpenHome()
         {
@@ -201,7 +196,7 @@ namespace LightTools
                 if (audioHotkey && IsHandleCreated) LightAudio.Native.UnregisterHotKey(Handle, 2);
                 if (exitTimer != null) exitTimer.Dispose(); if (tray != null) { tray.Visible = false; tray.Dispose(); }
                 if (settings != null) settings.Dispose(); if (home != null) home.Dispose(); if (toolkit != null) toolkit.Dispose();
-                if (menu != null) menu.Dispose(); if (icon != null) icon.Dispose();
+                if (menu != null) menu.Dispose(); if (icon != null) icon.Dispose(); if (recordingIcon != null) recordingIcon.Dispose();
             }
             base.Dispose(disposing);
         }

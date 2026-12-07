@@ -71,6 +71,8 @@ Get-Content .\desktop\light-tools\VERSION
 
 构建产物为 `bin/LightTools.exe`。同目录的 `LightCapture.exe`、`LightAudio.exe` 是兼容启动入口，转到同一个轻工具进程。不要把它们与旧版独立程序混用。
 
+三份 EXE 使用方案 A 图标，录音中托盘圆点变红。只有重新生成图标时才需要 Python、Pillow 和 skia-python，命令为 `python .\desktop\light-tools\generate-icons.py`。普通构建直接使用仓库中的 ICO 文件。
+
 升级时将 `-InstallDirectory` 指向当前安装目录。安装脚本先备份该目录中的旧程序和相关启动项，再请求旧程序正常退出。正在录音时会先保存，超时会停止安装。新登录启动项校验通过后才移除两个旧启动项。备份在 `%LOCALAPPDATA%\LightTools\Backups\时间戳`，需要时运行：
 
 ```powershell
