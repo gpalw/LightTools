@@ -1,0 +1,40 @@
+name: Review policy
+
+# 所有指向 main 的 PR 都跑这项基础检查。构建与回归测试仍由
+# light-tools.yml / light-capture.yml / light-audio.yml 负责。
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: review-policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      # 批准后又推了新提交：撤销批准，必须重新审。
+      - name: Revoke stale approval
+        if: github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'po-approved')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr edit ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --remove-label po-approved
+      - name: Check branch, files, size and PR description
+        env:
+          BASE: origin/${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: .github/scripts/review-policy.sh

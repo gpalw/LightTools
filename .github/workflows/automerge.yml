@@ -1,0 +1,47 @@
+name: Auto merge approved PRs
+
+# PO 审查通过后给 PR 打 po-approved 标签。等所有检查都结束且通过，
+# 这里负责 squash 合并并删除分支，PO 不需要守着。
+# 安全边界：只合并本仓库分支（不合并 fork）、未标草稿、带 po-approved 标签的 PR；
+# review.yml 会在批准后有新提交时撤销标签。
+on:
+  pull_request:
+    types: [labeled]
+  workflow_run:
+    workflows: ["Review policy", "Light Tools (Windows)", "Light Capture (Windows)", "Light Audio (Windows)"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Merge when approved and green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          prs=$(gh pr list --repo "$REPO" --base main --label po-approved --state open \
+                --json number,headRefName,headRepositoryOwner,isDraft,headRefOid \
+                --jq '.[] | select(.isDraft|not) | select(.headRepositoryOwner.login=="${{ github.repository_owner }}") | "\(.number) \(.headRefOid)"')
+          [ -z "$prs" ] && { echo "没有待合并的已批准 PR"; exit 0; }
+          while read -r number sha; do
+            runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs')
+            pending=$(jq '[.[] | select(.status!="completed")] | length' <<<"$runs")
+            bad=$(jq '[.[] | select(.status=="completed" and (.conclusion|IN("success","skipped","neutral")|not))] | length' <<<"$runs")
+            policy=$(jq '[.[] | select(.name=="review-policy" and .conclusion=="success")] | length' <<<"$runs")
+            echo "PR #$number pending=$pending failed=$bad policy_ok=$policy"
+            if [ "$pending" -eq 0 ] && [ "$bad" -eq 0 ] && [ "$policy" -gt 0 ]; then
+              gh pr merge "$number" --repo "$REPO" --squash --delete-branch --match-head-commit "$sha"
+            fi
+          done <<<"$prs"
