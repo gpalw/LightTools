@@ -1,0 +1,20 @@
+# Desktop builds and local verification evidence
+**/bin/
+**/artifacts/
+*.exe
+*.dll
+*.pdb
+*.zip
+*.lnk
+*.log
+*.user
+
+# User history, recording output and encrypted credentials stay on each computer
+**/History/
+**/Recordings/
+**/Backups/
+ai-settings*.json
+*-ai-settings.encrypted.json
+*.wav
+*.wav.partial
+*.wav.title

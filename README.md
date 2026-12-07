@@ -1,0 +1,21 @@
+# 轻工具 · LightTools
+
+一套 Windows 托盘工具，默认离线，按需打开。四个工具共用一个入口和设置窗口。
+
+| 工具 | 用法 |
+| --- | --- |
+| 轻截图 | Alt+A 框选、标注和保存。可选文字提取、翻译和图片原位翻译。 |
+| 轻录音 | Alt+V 开始截取电脑播放的声音，再按一次停止并保存为 WAV。 |
+| 轻转换 | 拖入一张图片，在 PNG、JPEG 和 BMP 之间转换并另存。 |
+| 轻文本 | 打开或粘贴 JSON，格式化、压缩、校验，或点击树节点跳到对应原文。也支持 UTF-8 Base64 编码和解码。 |
+
+在 Windows 10/11 x64 上，从仓库根目录运行 PowerShell 命令。构建使用 Windows 自带的 .NET Framework 编译器。
+
+```powershell
+.\desktop\light-tools\build.ps1
+.\desktop\light-tools\test.ps1
+```
+
+构建完成后运行 `desktop\light-tools\bin\LightTools.exe`，从系统托盘打开各项工具。截图 AI 在设置的「共享 API」页按需启用，密钥由当前 Windows 用户在本机保存。
+
+[使用、安装与回滚](desktop/light-tools/README.md) · [轻文本验证记录](desktop/light-tools/TEXT-VALIDATION.md) · [迁移来源](desktop/light-tools/BASELINE.md)

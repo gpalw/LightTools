@@ -1,0 +1,50 @@
+name: Light Capture (Windows)
+
+on:
+  pull_request:
+    paths:
+      - desktop/light-capture/**
+      - .github/workflows/light-capture.yml
+  push:
+    branches: [main]
+    paths:
+      - desktop/light-capture/**
+      - .github/workflows/light-capture.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build the standalone EXE
+        shell: powershell
+        run: .\desktop\light-capture\build.ps1
+      - name: Run native rendering and behavioral self-tests
+        shell: powershell
+        run: .\desktop\light-capture\test.ps1
+      - name: Prepare portable download
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path release | Out-Null
+          Copy-Item desktop/light-capture/bin/LightCapture.exe release/
+          Copy-Item desktop/light-capture/README.md release/
+      - name: Upload portable download
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: LightCapture-windows-x64
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: LightCapture-test-evidence
+          path: desktop/light-capture/artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
