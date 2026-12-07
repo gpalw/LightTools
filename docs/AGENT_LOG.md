@@ -6,6 +6,8 @@
 - **D-003**（2026-12-07，PO）：界面分层：样式集中在 `desktop/shared/ui`，窗口拆为行为文件和 `*.Layout.cs`（PR #1）。
 - **D-004**（2026-12-07，PO）：每条指令走分支和 PR，Windows CI 全绿才合并；Codex 可自行合并自己的 PR，Claude 的前端 PR 由 Codex 本地验收后合并。暂不设定时巡检，进度由用户在对话里问 PO。
 
+- **D-005**（2026-12-07，用户）：程序图标采用 Gemini 方案 A（轻盒 / L 形模块板），文件在 `assets/brand/icon-a*.svg`。录音状态用红点替换薄荷绿圆点。
+
 ## 问题
 （I-编号 · 日期 · 发现者 · 描述 · 状态）
 
@@ -14,3 +16,4 @@
 ## 执行记录
 - 2026-12-07 · PO · 界面改版与样式抽取提交为 PR #1，CI 三个流水线通过。
 - 2026-12-07 · PO · 建立协作文件：AGENTS.md、CLAUDE.md、docs/ROADMAP、ORDERS、GEMINI、AGENT_LOG、DECISIONS。
+- 2026-12-07 · PO · 审过 Gemini 的 PR #2（A-001 三个图标方案），用户选定方案 A；O-006 解除阻塞，由 Codex 先合并 PR #2。
