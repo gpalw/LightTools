@@ -1,9 +1,16 @@
 # 开发队列
 
-状态：待执行 / 执行中（谁，日期） / 阻塞（Q-编号） / 完成（日期，PR #）
-每条写明负责人，各自按顺序领取第一条可执行的。规则见 `AGENTS.md`。
+所有任务以 `AGENTS.md`（项目规范）为强制依据。格式：负责、测试、状态、依赖、内容、接口约定（测试先行时）、验收标准（完成定义 / 失败定义 / 禁止事项）。
+状态：待执行 / 执行中（看对应草稿 PR） / 阻塞（Q-编号或原因） / 完成（日期，PR #）。状态只由 PO 更新。
 
-**当前优先顺序（PO 2026-12-07 调整，先出安装包）**：Codex 按 O-002 → O-007 → O-006 → O-009 → O-003 → O-004 领取；Claude 按 O-008 → O-005。此行优先于下方条目的排列顺序。
+**新规范生效**：2026-12-07 起，O-006 已按旧流程收尾（PR #6），O-010 是最后一条旧流程任务；之后领取的任务都按 `AGENTS.md` 执行：先开草稿 PR 复述验收标准，等 PO 打 `restate-ok` 再开工；测试先行；由 PO 合并。
+
+**当前优先顺序**
+- Codex：O-010（切换新流程，下一条）→ O-009 → O-008 的前端测试 → O-003 → O-004
+- Claude：O-003 的后端测试 → O-004 的后端测试 → O-008 实现（等 Codex 的测试）→ O-005
+- Gemini：见 `docs/GEMINI.md`
+
+此顺序优先于下方条目的排列顺序。
 
 ---
 
@@ -34,34 +41,51 @@
 
 ### O-003 · 诊断信息导出（后端）
 - 负责：Codex
+- 测试：Claude 写后端单元测试（分支 `review/claude/O-003-tests`）
 - 状态：待执行
-- 依赖：O-001
+- 依赖：O-010
 - 来源：PO 2026-12-07
-- 内容：提供 `Diagnostics.Export(path)`（或同等接口）：版本、提交号、系统版本、显示器与缩放、各工具加载状态、快捷键注册结果、最近 200 行活动日志。不含 API Key、截图和录音内容、文件内容。再提供打开数据目录、打开日志的方法。供 O-008 的“关于”页调用。
-- 验收：测试覆盖导出文本不含 API Key 和 fixture 文件内容。
+- 内容：新增 `desktop/light-tools/src/Diagnostics.cs`，汇总版本、提交号、Windows 版本、各显示器的分辨率与缩放、各工具加载状态、Alt+A / Alt+V 注册结果、最近 200 行活动日志，并能导出成 UTF-8 文本文件；提供打开数据目录、打开日志的方法。供 O-008 的“关于”页调用。现有 `--diagnose`（写 `runtime.txt`）改为复用它。
+- 接口约定：
+  - `internal static class LightTools.Diagnostics`
+  - `internal static string[] Collect(Toolkit toolkit)`：`toolkit` 可以为 `null`，此时各工具状态写 `unavailable`。
+  - `internal static void Export(string path, Toolkit toolkit)`：写入 `Collect` 的结果，UTF-8 无 BOM，覆盖同名文件。
+  - `internal static string DataDirectory { get; }`：等于 `Program.DataDir`。
+  - `internal static string LogPath { get; }`：`Program.DataDir` 下的 `activity.log`。
+  - `internal static void OpenDataDirectory()`、`internal static void OpenLog()`：用资源管理器、默认程序打开；文件不存在时先创建空日志，不抛异常。
+- 验收标准：
+  - 完成定义：以上接口存在并通过 Claude 写的测试；导出内容包含 `version=`、`commit=`、`os=`、每个显示器一行 `monitor=`、`audio-loaded=`、`convert-loaded=`、`text-loaded=`、`Alt+A=`、`Alt+V=`，以及活动日志最后 200 行（不足 200 行时全部）；`--diagnose` 的输出与 `Collect` 一致；本机和 CI 全部测试通过。
+  - 失败定义：导出内容出现 API Key（哪怕部分）、截图或录音文件名以外的文件内容、剪贴板内容；日志超过 200 行时导出了更早的行；`toolkit` 为 `null` 时抛异常；导出时触发任何工具加载（录音、转换、文本会话被创建）。
+  - 禁止事项：不得修改 Claude 写的测试；不得联网；不得读取或输出 `ai-settings.json` 的内容；不得改界面文件（`*.Layout.cs`、`shared/ui`）。
 
-### O-004 · 发布前稳定性检查清单
+### O-004 · 发布前稳定性：异常输入与首次运行（后端）
 - 负责：Codex
+- 测试：Claude 写后端单元测试（分支 `review/claude/O-004-tests`）；需要真实环境的场景由 Gemini 做集成测试（U-004）
 - 状态：待执行
-- 依赖：O-001
+- 依赖：O-010
 - 来源：PO 2026-12-07
-- 内容：
-  1. 新建 `docs/RELEASE-CHECKLIST.md`，分“自动化可测”和“需要人工”两部分。至少覆盖：全新用户（无数据目录）首次运行；Alt+A / Alt+V 被其他程序占用；未安装微信；多显示器与混合缩放下截图；录音中退出、录音中注销；数据目录不可写；损坏的设置文件和历史文件；连续使用 8 小时内存与句柄不增长（录音、截图各 50 次）。
-  2. 能自动化的补进回归测试；当场能修的小问题直接修。
-  3. 需要较大改动的登记 I-xxx 并在本指令下列出，由 PO 排后续指令。
-- 验收：清单的自动化部分全部通过；人工部分列清步骤，留给用户发布前走一遍。
+- 内容：让以下情况都不崩溃、给出可理解的提示，并写日志：全新用户（数据目录不存在）首次运行；数据目录不可写；设置文件损坏（`ai-settings.json`、`toolbar.settings`、`retention-days.txt`、`own-only.txt`）；截图历史里有损坏或零字节的图片；录音目录里有损坏的 WAV；Alt+A 或 Alt+V 已被其他程序占用。PO 同时写 `docs/RELEASE-CHECKLIST.md`，列出发布前要人工走一遍的步骤。
+- 接口约定：沿用现有类型（`AiSettingsStore`、`ToolbarPreferences`、`HistoryStore`、`ClipStore`、`Program.DataDir`）。确需新增接口时，Codex 在复述里提出，PO 补进本条后再写测试。
+- 验收标准：
+  - 完成定义：Claude 写的异常输入测试全部通过；损坏的设置文件读取后回到默认值，且原文件被改名为 `.corrupt-时间戳` 保留，不被覆盖；快捷键被占用时程序继续运行，托盘提示写明哪个快捷键不可用；以上每种情况在活动日志里各有一行记录；本机和 CI 全部测试通过。
+  - 失败定义：任一情况导致崩溃、卡死、弹出未处理异常对话框；损坏文件被直接删除或覆盖；数据目录不可写时反复弹窗（同一问题最多提示一次）。
+  - 禁止事项：不得修改 Claude 写的测试；不得删除用户的截图、录音、设置文件；不得为通过测试而吞掉异常却不写日志；不得改界面文件。
 
-### O-005 · 使用者 README 与开发文档拆分
+### O-005 · 使用者 README 与开发文档拆分（文档）
 - 负责：Claude
+- 测试：单元测试不适用（纯文档）；Gemini 按 README 做一次新用户集成测试（U-002）
 - 状态：待执行
-- 依赖：O-002、O-006
+- 依赖：O-009（README 要写安装包）
 - 来源：PO 2026-12-07
-- 内容：根目录 `README.md` 改为面向使用者：一句话介绍、主界面截图、四个工具各一句、下载与首次运行、SmartScreen 提示的处理、隐私（默认离线，AI 只在主动使用时调用用户自己的 API）、开机启动与卸载、常见问题。末尾附简短英文介绍。现有构建、安装脚本、轻文本细节移到 `docs/DEVELOPMENT.md`，`desktop/light-tools/README.md` 保留并指向它。截图放 `docs/images/`，单张压到 200 KB 以内。
-- 验收：README 不含构建命令；链接全部有效。
+- 内容：根目录 `README.md` 改为面向使用者：一句话介绍、主界面截图、四个工具各一句、下载与安装（安装包和便携版）、SmartScreen 提示的处理、隐私（默认离线，AI 只在主动使用时调用用户自己的 API）、开机启动与卸载、常见问题；末尾附简短英文介绍。现有构建、安装脚本、轻文本细节移到 `docs/DEVELOPMENT.md`，`desktop/light-tools/README.md` 指向它。截图放 `docs/images/`，单张不超过 200 KB。
+- 验收标准：
+  - 完成定义：README 不含任何构建命令；所有链接有效；截图来自当前版本；`docs/DEVELOPMENT.md` 包含原 README 的全部技术内容，没有丢失；U-002 报告里没有“阻断”级问题。
+  - 失败定义：使用者需要打开 PowerShell 才能完成安装；隐私描述与实际行为不符；英文简介与中文内容矛盾。
+  - 禁止事项：不得删除技术说明，只能迁移；不得放入未发布的功能；不得改代码。
 
 ### O-006 · 接入正式图标
 - 负责：Codex
-- 状态：执行中（Codex，2026-12-07）
+- 状态：完成（2026-12-07，PR #6）
 - 依赖：O-001
 - 来源：PO 2026-12-07
 - 素材：用户选定方案 A（D-005）。先 squash 合并 Gemini 的 PR #2（只含 `assets/brand/` 和 `docs/GEMINI.md`，PO 已审过），合并后把 `docs/GEMINI.md` 里 A-001 的状态改为“已选定方案 A（2026-12-07，用户）”。母版 `assets/brand/icon-a.svg`；16 像素用 `icon-a-16.svg`，32 像素用 `icon-a-32.svg`，其余尺寸由母版生成。
@@ -77,22 +101,50 @@
 
 ### O-008 · 设置“关于”页（前端）
 - 负责：Claude
+- 测试：Codex 写前端单元测试（分支 `review/codex/O-008-tests`）
 - 状态：待执行
 - 依赖：O-003
 - 来源：PO 2026-12-07
-- 内容：设置侧栏最后加“关于”页：图标、名称、版本、提交号；按钮“打开数据目录”“打开日志”“导出诊断信息”（调用 O-003）；仓库和问题反馈链接，仅在点击时用浏览器打开。
-- 验收：截图附 PR，Gemini 做一次 U 验收。
+- 内容：设置侧栏最后加“关于”页：程序图标、名称、版本、提交号；按钮“打开数据目录”“打开日志”“导出诊断信息”（调用 O-003 的接口，导出时用保存对话框选位置）；“项目主页”“问题反馈”两个链接，只在点击时用默认浏览器打开。
+- 接口约定：
+  - `SettingsWindow.SelectPage("about")` 选中该页；侧栏最后一项标题为“关于”。
+  - 控件 `Name`：`AboutVersion`（文字包含 `Application.ProductVersion`）、`AboutCommit`、`OpenDataFolder`、`OpenLogFile`、`ExportDiagnostics`、`OpenProjectPage`、`OpenIssuePage`。
+  - 打开该页本身不得调用 `Diagnostics.Collect`，也不得加载任何工具会话。
+- 验收标准：
+  - 完成定义：Codex 写的测试全部通过；100% 和 150% 缩放下文字不截断、不重叠（截图附 PR）；按钮调用的是 O-003 的接口，界面代码里没有业务逻辑。
+  - 失败定义：打开设置或切到“关于”页时联网、读取诊断信息或加载工具；版本号与 `VERSION` 不一致。
+  - 禁止事项：不得修改或绕过 Codex 写的测试；不得改后端文件（`Diagnostics.cs` 等）；不得在启动时或后台访问网络。
 
 ### O-009 · 安装包（setup.exe）
 - 负责：Codex
+- 测试：单元测试不适用（打包脚本，没有可单元测试的逻辑）；Gemini 做安装、升级、卸载的集成测试（U-003）
 - 状态：待执行
-- 依赖：O-002、O-006
+- 依赖：O-006、O-010
 - 来源：用户 2026-12-07（要给家人用，不能依赖 agent 或 PowerShell 脚本）
 - 内容：
   1. 用 Inno Setup 生成 `LightTools-Setup-版本.exe`，安装界面为中文。Inno Setup 只是构建工具，不进入程序运行时。
   2. 按当前用户安装，不需要管理员权限，装到 `%LOCALAPPDATA%\Programs\LightTools`；创建开始菜单快捷方式；可选“登录 Windows 时启动”（复用现有 `LightTools.lnk --startup` 启动项，和设置里的开关一致）；完成页可选“立即运行”。
   3. 升级：覆盖安装前先让正在运行的轻工具正常退出（`--quit`，录音中会先保存），超时则提示用户手动退出，不强杀。
   4. 卸载：出现在“设置 → 应用”；删除程序和启动项。截图、录音、API 设置默认保留，卸载时可勾选一并删除。
-  5. 发布流水线（O-002）同时产出 setup.exe 和便携版 zip，两者都列进 `SHA256SUMS.txt`。
-  6. 现有 `install.ps1` / `rollback.ps1` 保留给开发者自用，在开发文档里说明。
-- 验收：在没有装过轻工具的 Windows 用户下：安装 → 首次运行 → 截图 → 升级安装 → 卸载，全程不需要命令行；结果写进 PR。
+  5. 发布流水线（O-002）同时产出 setup.exe 和便携版 zip，两者都列进 `SHA256SUMS.txt`；PR 的 CI 也产出 setup.exe 作为构建产物，供 Gemini 测试。
+  6. 现有 `install.ps1` / `rollback.ps1` 保留给开发者自用。
+- 验收标准：
+  - 完成定义：CI 产出 setup.exe；在没有装过轻工具的 Windows 用户下，安装 → 首次运行 → 截图 → 开机启动 → 升级安装 → 卸载，全程不需要命令行和管理员权限（Codex 在 PR 里写本机验证结果）；U-003 没有“阻断”级问题。
+  - 失败定义：安装需要管理员权限；升级时强杀正在录音的进程或丢失录音；卸载后残留启动项；卸载默认删除了用户的截图、录音或设置。
+  - 禁止事项：不得在安装包里加入联网、遥测或自动更新；不得写注册表 `HKLM`；不得改界面文件；不得修改现有回归测试来适配安装流程。
+
+### O-010 · 切换到新流程（一次性）
+- 负责：Codex
+- 测试：不适用（仓库配置）
+- 状态：待执行
+- 依赖：O-006 合并完成，且没有其他打开中的旧流程 PR
+- 来源：PO 2026-12-07（D-008）
+- 内容：这是最后一条按旧流程执行的任务，由 PO 授权 Codex 执行一次合并。
+  1. 合并 PR #5（`review/claude/ARCH-001`，评审检查、自动合并工作流、简报模板），合并前不得修改其内容。
+  2. 在仓库建三个标签：`restate-ok`、`po-approved`、`large-change`。
+  3. 本机 git 设置 `user.name=Codex`、`user.email=13569232+gpalw@users.noreply.github.com`。
+  4. 在 `docs/AGENT_LOG.md` 追加一行执行记录后，从此不再直接推送 `main`。
+- 验收标准：
+  - 完成定义：`main` 上有 `.github/workflows/review.yml`、`automerge.yml`、`.github/scripts/review-policy.sh`；三个标签存在；之后 Codex 的提交署名为 `Codex`。
+  - 失败定义：PR #5 内容被改动后才合并；标签名拼写不一致。
+  - 禁止事项：不得改 PR #5；不得设置分支保护或改仓库设置（需用户决定）；O-010 之后不得再直接推送 `main`。
