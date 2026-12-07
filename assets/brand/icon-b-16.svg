@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+  <!-- LightTools Icon Concept B: Layered Utility Deck (16px Tray) -->
+  <rect x="3.5" y="1" width="9" height="2" rx="1" fill="#0E8A68"/>
+  <rect x="2" y="4" width="12" height="2" rx="1" fill="#31D69D"/>
+  <rect x="1" y="7.5" width="14" height="8" rx="2" fill="#1C2127" stroke="#0E8A68" stroke-width="1"/>
+  <rect x="3" y="9.5" width="4" height="4" rx="1" fill="#31D69D"/>
+  <rect x="8.5" y="10.5" width="4.5" height="2" rx="1" fill="#F4F5F7"/>
+</svg>

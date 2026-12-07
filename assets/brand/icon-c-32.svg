@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
+  <!-- LightTools Icon Concept C: Four-Module Pinwheel Hub (32px Simplified) -->
+  <circle cx="16" cy="16" r="15" fill="#0E8A68"/>
+  <rect x="8" y="6" width="10" height="5.5" rx="2.75" fill="#F4F5F7"/>
+  <rect x="20.5" y="8" width="5.5" height="10" rx="2.75" fill="#31D69D"/>
+  <rect x="14" y="20.5" width="10" height="5.5" rx="2.75" fill="#F4F5F7"/>
+  <rect x="6" y="14" width="5.5" height="10" rx="2.75" fill="#31D69D"/>
+  <circle cx="16" cy="16" r="2.25" fill="#1C2127"/>
+</svg>

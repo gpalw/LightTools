@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+  <!-- LightTools Icon Concept A: Modular L-Grid Bento (16px Tray) -->
+  <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#1C2127" stroke="#0E8A68" stroke-width="1"/>
+  <rect x="3" y="3" width="3" height="6" rx="1" fill="#F4F5F7"/>
+  <rect x="3" y="10" width="3" height="3" rx="1" fill="#0E8A68"/>
+  <rect x="7" y="10" width="6" height="3" rx="1" fill="#F4F5F7"/>
+  <circle cx="10" cy="6" r="3" fill="#31D69D"/>
+</svg>
