@@ -19,10 +19,11 @@
 
 ### O-002 · 单一版本号与发布流水线
 - 负责：Codex
-- 状态：阻塞（Q-001）
+- 状态：待执行
+- 依赖：O-001
 - 来源：PO 2026-12-07
 - 内容：
-  1. `desktop/light-tools/VERSION` 作为唯一版本来源；`build.ps1` 构建时据此生成程序集版本信息（替代手写的 `ProductInfo.cs` 版本号），并把 git 提交短号写进 InformationalVersion。加一条测试或构建检查：程序显示的版本与 VERSION 一致。
+  1. 按 Q-001，公开版本从 `1.0.0` 开始：VERSION 改为 `1.0.0-dev`，README 一句话说明此前 1.x 为内部版本。`desktop/light-tools/VERSION` 作为唯一版本来源；`build.ps1` 构建时据此生成程序集版本信息（替代手写的 `ProductInfo.cs` 版本号），并把 git 提交短号写进 InformationalVersion。加一条测试或构建检查：程序显示的版本与 VERSION 一致。
   2. 新增 `.github/workflows/release.yml`：推送 `v*` tag 时构建、跑完整测试，打包 `LightTools-版本-win-x64.zip`（`LightTools.exe`、两个兼容入口、使用说明、许可证），生成 `SHA256SUMS.txt`，创建 **Release 草稿**（不自动发布）。tag 与 VERSION 不一致时失败。
   3. 用一个测试 tag（如 `v0.0.0-test.1`）在分支上验证流程，验证完删除该 tag 和草稿。
 - 验收：测试 tag 产出完整草稿；正式 tag 由用户决定何时打。
@@ -65,9 +66,9 @@
 
 ### O-007 · 许可证
 - 负责：Codex
-- 状态：阻塞（Q-002）
+- 状态：待执行
 - 来源：PO 2026-12-07
-- 内容：按 Q-002 的结论添加 `LICENSE`，README 注明。
+- 内容：添加 MIT `LICENSE`（版权人 gpalw，2026），README 注明（Q-002）。
 
 ### O-008 · 设置“关于”页（前端）
 - 负责：Claude
@@ -76,3 +77,17 @@
 - 来源：PO 2026-12-07
 - 内容：设置侧栏最后加“关于”页：图标、名称、版本、提交号；按钮“打开数据目录”“打开日志”“导出诊断信息”（调用 O-003）；仓库和问题反馈链接，仅在点击时用浏览器打开。
 - 验收：截图附 PR，Gemini 做一次 U 验收。
+
+### O-009 · 安装包（setup.exe）
+- 负责：Codex
+- 状态：待执行
+- 依赖：O-002、O-006
+- 来源：用户 2026-12-07（要给家人用，不能依赖 agent 或 PowerShell 脚本）
+- 内容：
+  1. 用 Inno Setup 生成 `LightTools-Setup-版本.exe`，安装界面为中文。Inno Setup 只是构建工具，不进入程序运行时。
+  2. 按当前用户安装，不需要管理员权限，装到 `%LOCALAPPDATA%\Programs\LightTools`；创建开始菜单快捷方式；可选“登录 Windows 时启动”（复用现有 `LightTools.lnk --startup` 启动项，和设置里的开关一致）；完成页可选“立即运行”。
+  3. 升级：覆盖安装前先让正在运行的轻工具正常退出（`--quit`，录音中会先保存），超时则提示用户手动退出，不强杀。
+  4. 卸载：出现在“设置 → 应用”；删除程序和启动项。截图、录音、API 设置默认保留，卸载时可勾选一并删除。
+  5. 发布流水线（O-002）同时产出 setup.exe 和便携版 zip，两者都列进 `SHA256SUMS.txt`。
+  6. 现有 `install.ps1` / `rollback.ps1` 保留给开发者自用，在开发文档里说明。
+- 验收：在没有装过轻工具的 Windows 用户下：安装 → 首次运行 → 截图 → 升级安装 → 卸载，全程不需要命令行；结果写进 PR。
