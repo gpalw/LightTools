@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - desktop/light-audio/**
+      - desktop/shared/**
       - .github/workflows/light-audio.yml
   push:
     branches: [main]
     paths:
       - desktop/light-audio/**
+      - desktop/shared/**
       - .github/workflows/light-audio.yml
   workflow_dispatch:
 

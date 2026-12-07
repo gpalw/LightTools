@@ -11,15 +11,6 @@ namespace LightCapture
     internal static class AiUi
     {
         internal static Action SettingsRequested;
-        internal static readonly Color Background = Color.FromArgb(242, 246, 250);
-        internal static readonly Color Ink = Color.FromArgb(30, 45, 62);
-        internal static Button Button(string name, string text, EventHandler click)
-        {
-            Button button = new Button { Name = name, Text = text, AutoSize = true, Height = 34, Padding = new Padding(7, 2, 7, 2), Margin = new Padding(0, 0, 8, 0), FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Ink };
-            button.FlatAppearance.BorderColor = Color.FromArgb(204, 214, 224); button.Click += click; return button;
-        }
-        internal static TextBox Editor(string name)
-        { return new TextBox { Name = name, Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Both, AcceptsReturn = true, WordWrap = true, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Microsoft YaHei UI", 10), BackColor = Color.White }; }
         internal static void Copy(IWin32Window owner, string text)
         {
             if (String.IsNullOrWhiteSpace(text)) return;
@@ -28,14 +19,10 @@ namespace LightCapture
         }
     }
 
-    internal sealed class AiSettingsForm : Form
+    // AI 设置的行为。界面布局在 AiSettingsForm.Layout.cs。
+    internal sealed partial class AiSettingsForm : Form
     {
         private readonly AiSettingsStore store;
-        private readonly CheckBox enabled;
-        private readonly TextBox key;
-        private readonly ComboBox language, model;
-        private readonly Label status;
-        private readonly Button test, save, cancelTest, refreshModels;
         private readonly Func<AiClient> createClient;
         private CancellationTokenSource pending;
         private readonly bool embedded;
@@ -44,36 +31,12 @@ namespace LightCapture
             embedded = embedInSettings;
             store = settingsStore; createClient = clientFactory ?? delegate { return new AiClient(); }; AiSettings value; string loadError = null;
             try { value = store.Load(); } catch (InvalidOperationException e) { value = new AiSettings(); loadError = e.Message; }
-            Text = embedded ? "共享 API" : "轻截图 · AI 设置"; Name = "AiSettingsWindow"; StartPosition = FormStartPosition.CenterScreen;
-            AutoScaleMode = AutoScaleMode.Font; Font = new Font("Microsoft YaHei UI", 10); ClientSize = new Size(700, 550); MinimumSize = Size;
-            BackColor = AiUi.Background; ForeColor = AiUi.Ink;
-            TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22), ColumnCount = 2, RowCount = 9 };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            foreach (int height in new[] { 42, 38, 45, 45, 45, 96, 52, 40, 60 }) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
-            Label title = new Label { Text = embedded ? "轻工具共用一份 OpenAI API 配置" : "用自己的 OpenAI 额度提取文字、翻译截图", Dock = DockStyle.Fill, Font = new Font(Font, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
-            layout.Controls.Add(title, 0, 0); layout.SetColumnSpan(title, 2);
-            enabled = new CheckBox { Name = "AiEnabled", Text = "启用 AI 功能", Checked = value.Enabled, AutoSize = true, Anchor = AnchorStyles.Left };
-            layout.Controls.Add(enabled, 1, 1);
-            AddLabel(layout, "服务地址", 2); layout.Controls.Add(new TextBox { Text = AiSettings.BaseUrl, ReadOnly = true, Dock = DockStyle.Top, TabStop = false }, 1, 2);
-            AddLabel(layout, "API Key", 3); key = new TextBox { Name = "ApiKey", Text = value.ApiKey, UseSystemPasswordChar = true, MaxLength = 512, Dock = DockStyle.Top }; layout.Controls.Add(key, 1, 3);
-            AddLabel(layout, "模型", 4);
-            TableLayoutPanel modelRow = new TableLayoutPanel { Dock = DockStyle.Top, Height = 37, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
-            modelRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); modelRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
-            model = new ComboBox { Name = "AiModel", MaxLength = 128, Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDown, DropDownWidth = 470, MaxDropDownItems = 12, IntegralHeight = false };
-            model.Items.Add(value.Model); model.SelectedIndex = 0;
-            refreshModels = AiUi.Button("RefreshAiModels", "刷新模型", async delegate { await RefreshModelsAsync(); }); refreshModels.Dock = DockStyle.Top; refreshModels.Margin = new Padding(8, 0, 0, 0);
-            modelRow.Controls.Add(model, 0, 0); modelRow.Controls.Add(refreshModels, 1, 0); layout.Controls.Add(modelRow, 1, 4);
-            Label note = new Label { Text = "填入密钥后点“刷新模型”，再从下拉列表选择，也可直接输入名称。\n列表仅表示账号可见，能否识字请点“测试识图”确认，会消耗少量额度。\n密钥在本机加密；仅在主动操作时上传图片或文字，测试使用内置图片。", Dock = DockStyle.Fill, ForeColor = Color.DimGray };
-            layout.Controls.Add(note, 0, 5); layout.SetColumnSpan(note, 2);
-            AddLabel(layout, "默认译为", 6); language = new ComboBox { Name = "DefaultLanguage", DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top }; language.Items.AddRange(AiSettings.Languages); language.SelectedItem = value.TargetLanguage; layout.Controls.Add(language, 1, 6);
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
-            test = AiUi.Button("TestAiConnection", "测试识图", async delegate { await TestAsync(); });
-            save = AiUi.Button("SaveAiSettings", "保存", delegate { Save(); });
-            if (embedded) save.Visible = false;
-            cancelTest = AiUi.Button("CancelAiConnection", "取消请求", delegate { if (pending != null) pending.Cancel(); }); cancelTest.Enabled = false;
-            actions.Controls.AddRange(new Control[] { save, test, cancelTest }); layout.Controls.Add(actions, 0, 7); layout.SetColumnSpan(actions, 2);
-            status = new Label { Name = "AiSettingsStatus", Text = loadError ?? "填入密钥 → 刷新模型 → 选择模型 → 保存。\n“测试识图”可验证当前模型的图片识别能力。", Dock = DockStyle.Fill, ForeColor = Color.DimGray }; layout.Controls.Add(status, 0, 8); layout.SetColumnSpan(status, 2);
-            Controls.Add(layout); AcceptButton = save;
+            BuildLayout(value, loadError);
+            refreshModels.Click += async delegate { await RefreshModelsAsync(); };
+            test.Click += async delegate { await TestAsync(); };
+            save.Click += delegate { Save(); };
+            cancelTest.Click += delegate { if (pending != null) pending.Cancel(); };
+            AcceptButton = save;
             key.TextChanged += delegate
             {
                 if (!String.IsNullOrWhiteSpace(key.Text)) enabled.Checked = true;
@@ -82,8 +45,6 @@ namespace LightCapture
             };
             FormClosing += delegate { if (pending != null) pending.Cancel(); };
         }
-        private static void AddLabel(TableLayoutPanel layout, string text, int row)
-        { layout.Controls.Add(new Label { Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopLeft, Padding = new Padding(0, 3, 0, 0) }, 0, row); }
         private AiSettings Read(bool requireReady)
         {
             AiSettings value = new AiSettings { Enabled = enabled.Checked, ApiKey = key.Text, Model = model.Text, TargetLanguage = Convert.ToString(language.SelectedItem) };
@@ -163,22 +124,11 @@ namespace LightCapture
         { if (disposing && pending != null) pending.Cancel(); base.Dispose(disposing); }
     }
 
-    internal sealed class AiResultForm : Form
+    // 文字提取与翻译窗口的行为。界面布局在 AiResultForm.Layout.cs。
+    internal sealed partial class AiResultForm : Form
     {
         private readonly AiSettingsStore store;
         private readonly Bitmap screenshot;
-        private readonly PictureBox picture;
-        private readonly TextBox original, translation;
-        private readonly ComboBox language;
-        private readonly Label status;
-        private readonly Button extract, translate, settings, stop;
-        private readonly Label usageStatus;
-        private readonly Button translateImage, copyImage, saveImage;
-        private readonly TabControl views;
-        private readonly TabPage imageTab, textTab;
-        private readonly PictureBox translatedPreview;
-        private readonly Panel imageViewport;
-        private readonly CheckBox showOriginal, actualSize;
         private TranslatedPicture translatedPicture;
         private readonly Func<AiClient> createClient;
         private CancellationTokenSource pending;
@@ -187,46 +137,16 @@ namespace LightCapture
         {
             screenshot = image; store = settingsStore;
             createClient = clientFactory ?? delegate { return new AiClient(); };
-            Text = "轻截图 · 文字提取与翻译"; Name = "AiResultWindow"; StartPosition = FormStartPosition.CenterScreen;
-            AutoScaleMode = AutoScaleMode.Font; Font = new Font("Microsoft YaHei UI", 10); ClientSize = new Size(1060, 700); MinimumSize = new Size(850, 560); BackColor = AiUi.Background; ForeColor = AiUi.Ink;
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 55, Padding = new Padding(14, 10, 8, 0), WrapContents = false };
-            extract = AiUi.Button("ExtractText", "提取文字", async delegate { await RunAsync(false, true); });
-            translate = AiUi.Button("TranslateText", "翻译文字", async delegate { await RunAsync(true, false); });
-            translateImage = AiUi.Button("TranslateImage", "原位翻译", async delegate { await RunImageAsync(); });
-            Button copyOriginal = AiUi.Button("CopyOriginal", "复制原文", delegate { AiUi.Copy(this, original.Text); });
-            Button copyTranslation = AiUi.Button("CopyTranslation", "复制译文", delegate { AiUi.Copy(this, translation.Text); });
-            settings = AiUi.Button("OpenAiSettings", "AI 设置…", delegate { if (AiUi.SettingsRequested != null) { AiUi.SettingsRequested(); return; } using (AiSettingsForm form = new AiSettingsForm(store)) if (form.ShowDialog(this) == DialogResult.OK) LoadLanguage(); });
-            stop = AiUi.Button("CancelAiRequest", "取消请求", delegate { if (pending != null) pending.Cancel(); }); stop.Enabled = false;
-            actions.Controls.AddRange(new Control[] { translateImage, extract, translate, copyOriginal, copyTranslation, settings, stop });
-            FlowLayoutPanel options = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(14, 0, 8, 0), WrapContents = false };
-            options.Controls.Add(new Label { Text = "翻译为", AutoSize = true, Padding = new Padding(0, 5, 8, 0) });
-            language = new ComboBox { Name = "TranslationLanguage", DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 }; language.Items.AddRange(AiSettings.Languages); language.SelectedIndex = 0; options.Controls.Add(language);
-            options.Controls.Add(new Label { Text = "原位翻译保留布局；文字对照中可编辑原文。", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(12, 5, 0, 0) });
-            TableLayoutPanel body = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(14, 0, 14, 0), ColumnCount = 2, RowCount = 1 };
-            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30)); body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70)); body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            GroupBox imageGroup = new GroupBox { Text = "本次截图", Dock = DockStyle.Fill, Padding = new Padding(10), Margin = new Padding(0, 0, 12, 0) };
-            picture = new PictureBox { Image = screenshot, Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(228, 234, 241) }; imageGroup.Controls.Add(picture); body.Controls.Add(imageGroup, 0, 0);
-            TableLayoutPanel textPanels = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) }; textPanels.RowStyles.Add(new RowStyle(SizeType.Percent, 50)); textPanels.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            GroupBox sourceGroup = new GroupBox { Text = "原文", Dock = DockStyle.Fill, Padding = new Padding(10), Margin = new Padding(0, 0, 0, 8) };
-            GroupBox translatedGroup = new GroupBox { Text = "译文", Dock = DockStyle.Fill, Padding = new Padding(10), Margin = new Padding(0) };
-            original = AiUi.Editor("OriginalText"); translation = AiUi.Editor("TranslatedText"); sourceGroup.Controls.Add(original); translatedGroup.Controls.Add(translation);
-            textPanels.Controls.Add(sourceGroup, 0, 0); textPanels.Controls.Add(translatedGroup, 0, 1); body.Controls.Add(textPanels, 1, 0);
-            status = new Label { Name = "AiResultStatus", Dock = DockStyle.Bottom, Height = 65, Padding = new Padding(14, 10, 14, 0), Text = "正在准备…", ForeColor = Color.DimGray };
-            usageStatus = new Label { Name = "AiUsageStatus", Dock = DockStyle.Bottom, Height = 29, Padding = new Padding(14, 4, 0, 0), Text = "本窗口尚无成功 API 调用。", ForeColor = Color.DimGray };
-            views = new TabControl { Name = "TranslationViews", Dock = DockStyle.Fill, Padding = new Point(18, 7) };
-            imageTab = new TabPage("图片翻译") { BackColor = AiUi.Background, Padding = new Padding(10) };
-            textTab = new TabPage("文字对照") { BackColor = AiUi.Background }; textTab.Controls.Add(body);
-            imageViewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.FromArgb(222, 229, 237) };
-            translatedPreview = new PictureBox { Name = "TranslatedImagePreview", Image = screenshot, Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom }; imageViewport.Controls.Add(translatedPreview);
-            FlowLayoutPanel imageActions = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, WrapContents = false };
-            showOriginal = new CheckBox { Name = "ShowOriginalImage", Text = "显示原图", AutoSize = true, Margin = new Padding(0, 7, 14, 0), Enabled = false };
-            actualSize = new CheckBox { Name = "ActualImageSize", Text = "实际大小", AutoSize = true, Margin = new Padding(0, 7, 14, 0) };
-            copyImage = AiUi.Button("CopyTranslatedImage", "复制译图", delegate { CopyTranslatedImage(); }); copyImage.Enabled = false;
-            saveImage = AiUi.Button("SaveTranslatedImage", "另存译图…", delegate { SaveTranslatedImage(); }); saveImage.Enabled = false;
-            imageActions.Controls.AddRange(new Control[] { showOriginal, actualSize, copyImage, saveImage, new Label { Text = "近似排版，请核对小字和复杂背景。", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 7, 0, 0) } });
-            imageTab.Controls.Add(imageViewport); imageTab.Controls.Add(imageActions); views.TabPages.AddRange(new[] { imageTab, textTab });
-            views.SelectedTab = initialTranslation ? imageTab : textTab;
-            Controls.Add(views); Controls.Add(status); Controls.Add(usageStatus); Controls.Add(options); Controls.Add(actions);
+            BuildLayout(initialTranslation);
+            extract.Click += async delegate { await RunAsync(false, true); };
+            translate.Click += async delegate { await RunAsync(true, false); };
+            translateImage.Click += async delegate { await RunImageAsync(); };
+            copyOriginal.Click += delegate { AiUi.Copy(this, original.Text); };
+            copyTranslation.Click += delegate { AiUi.Copy(this, translation.Text); };
+            settings.Click += delegate { if (AiUi.SettingsRequested != null) { AiUi.SettingsRequested(); return; } using (AiSettingsForm form = new AiSettingsForm(store)) if (form.ShowDialog(this) == DialogResult.OK) LoadLanguage(); };
+            stop.Click += delegate { if (pending != null) pending.Cancel(); };
+            copyImage.Click += delegate { CopyTranslatedImage(); };
+            saveImage.Click += delegate { SaveTranslatedImage(); };
             original.TextChanged += delegate { if (pending == null) { translation.Clear(); ClearTranslatedImage(); } };
             translation.TextChanged += delegate { if (pending == null) ClearTranslatedImage(); };
             language.SelectedIndexChanged += delegate { if (pending == null) { translation.Clear(); ClearTranslatedImage(); } };

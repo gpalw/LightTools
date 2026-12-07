@@ -9,12 +9,13 @@ namespace LightAudio
     internal enum RecordingState { Idle, Starting, Recording, Saving, Complete, Error }
     internal static class Ui
     {
-        internal static readonly Color Background = Color.FromArgb(241, 245, 249), Dark = Color.FromArgb(29, 39, 52), Accent = Color.FromArgb(49, 214, 157);
+        // 颜色统一来自 shared/ui/Theme.cs。
+        internal static readonly Color Background = LightUi.Theme.Window, Dark = LightUi.Theme.Dark.Background, Accent = LightUi.Theme.Dark.Accent;
         internal static string Duration(TimeSpan time) { return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"mm\:ss"); }
-        internal static Button Button(Control parent, string name, string text, Action action)
+        internal static Button Button(Control parent, string name, string text, LightUi.ButtonKind kind)
         {
-            Button button = new Button { Name = name, Text = text, AutoSize = true, Height = 34, Padding = new Padding(6, 2, 6, 2), Margin = new Padding(0, 0, 8, 0), FlatStyle = FlatStyle.Flat, BackColor = Color.White };
-            button.FlatAppearance.BorderColor = Color.FromArgb(199, 210, 222); button.Click += delegate { action(); }; parent.Controls.Add(button); return button;
+            LightUi.UiButton button = LightUi.Kit.Button(name, text, kind);
+            parent.Controls.Add(button); return button;
         }
     }
     internal sealed class RecordingBadge : Form
@@ -61,8 +62,8 @@ namespace LightAudio
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e); Graphics g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-            Color color = State == RecordingState.Complete ? Ui.Accent : State == RecordingState.Saving || State == RecordingState.Starting ? Color.FromArgb(103, 181, 255) : Color.FromArgb(255, 89, 103);
-            using (Pen track = new Pen(Color.FromArgb(63, 76, 94), 3)) g.DrawEllipse(track, 30, 15, 56, 56);
+            Color color = State == RecordingState.Complete ? Ui.Accent : State == RecordingState.Saving || State == RecordingState.Starting ? LightUi.Theme.Dark.Working : LightUi.Theme.Dark.Recording;
+            using (Pen track = new Pen(LightUi.Theme.Dark.Hover, 3)) g.DrawEllipse(track, 30, 15, 56, 56);
             using (Pen ring = new Pen(color, 3))
             {
                 if (State == RecordingState.Saving || State == RecordingState.Starting) g.DrawArc(ring, 30, 15, 56, 56, phase * 90, 95);
@@ -78,34 +79,28 @@ namespace LightAudio
                     for (int i = 0; i < 5; i++) { float height = 5 + 22 * Math.Min(1, peak * 6 + 0.12f) * (float)(0.5 + 0.5 * Math.Sin(phase * 2 + i)); g.DrawLine(pen, 42 + i * 8, 43 - height / 2, 42 + i * 8, 43 + height / 2); }
                 }
             }
-            using (Font time = new Font("Segoe UI", 14, FontStyle.Bold))
-            using (Font label = new Font("Microsoft YaHei UI", 9))
+            using (Font time = new Font("Segoe UI", 15, FontStyle.Bold))
+            using (Font label = new Font(LightUi.Theme.UiFamily, 9))
             using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {
                 g.DrawString(Ui.Duration(elapsed), time, Brushes.White, new RectangleF(0, 76, Width, 25), center);
                 using (Brush ink = new SolidBrush(color)) g.DrawString(State == RecordingState.Saving ? "正在保存…" : State == RecordingState.Starting ? "准备录音…" : State == RecordingState.Complete ? "录音完成" : State == RecordingState.Error ? "录音未完成" : "Alt+V 停止", label, ink, new RectangleF(0, 102, Width, 23), center);
-                using (Brush source = new SolidBrush(Color.FromArgb(159, 176, 195))) g.DrawString("仅系统声音", label, source, new RectangleF(0, 126, Width, 19), center);
+                using (Brush source = new SolidBrush(LightUi.Theme.Dark.TextMuted)) g.DrawString("仅系统声音", label, source, new RectangleF(0, 126, Width, 19), center);
             }
         }
     }
-    internal sealed class SavedCard : Form
+    // 录音保存提示卡的行为。界面布局在 SavedCard.Layout.cs。
+    internal sealed partial class SavedCard : Form
     {
-        private readonly Label heading, detail;
-        private readonly Button play;
         private readonly Timer hideTimer;
         private string path;
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams { get { CreateParams value = base.CreateParams; value.ExStyle |= 0x08000080; return value; } }
         internal SavedCard(Action<string> listen, Action<string> openList)
         {
-            Text = "轻录音 · 已截取声音"; Name = "AudioSavedCard"; FormBorderStyle = FormBorderStyle.FixedToolWindow; StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true;
-            ClientSize = new Size(330, 143); BackColor = Color.White; Font = new Font("Microsoft YaHei UI", 10);
-            heading = new Label { Name = "SavedHeading", Location = new Point(16, 12), Size = new Size(295, 28), Font = new Font(Font, FontStyle.Bold), ForeColor = Color.FromArgb(28, 112, 85) };
-            detail = new Label { Location = new Point(16, 45), Size = new Size(295, 40), ForeColor = Color.DimGray };
-            FlowLayoutPanel buttons = new FlowLayoutPanel { Location = new Point(16, 96), Size = new Size(298, 36) };
-            play = Ui.Button(buttons, "ListenSavedAudio", "▶ 试听", delegate { hideTimer.Stop(); Hide(); if (path != null) listen(path); });
-            Ui.Button(buttons, "OpenAudioList", "录音列表", delegate { Hide(); openList(path); });
-            Controls.AddRange(new Control[] { heading, detail, buttons });
+            BuildLayout();
+            play.Click += delegate { hideTimer.Stop(); Hide(); if (path != null) listen(path); };
+            listButton.Click += delegate { Hide(); openList(path); };
             hideTimer = new Timer { Interval = 12000 }; hideTimer.Tick += delegate { hideTimer.Stop(); Hide(); };
         }
         internal void Display(RecordingResult result)
@@ -118,35 +113,28 @@ namespace LightAudio
         protected override void OnFormClosing(FormClosingEventArgs e) { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; hideTimer.Stop(); Hide(); } base.OnFormClosing(e); }
         protected override void Dispose(bool disposing) { if (disposing) hideTimer.Dispose(); base.Dispose(disposing); }
     }
-    internal sealed class LibraryForm : Form
+    // 录音列表的行为。界面布局在 LibraryForm.Layout.cs。
+    internal sealed partial class LibraryForm : Form
     {
         private readonly ClipStore store;
-        private readonly ListView list;
-        private readonly Label status;
-        private readonly Button record;
         private readonly Action<string> listen;
         private bool realClose;
         internal LibraryForm(ClipStore clips, Action toggle, Action<string> play, Action stopPlayback)
         {
-            store = clips; listen = play; Name = "AudioLibrary"; Text = "轻录音 · 声音片段"; StartPosition = FormStartPosition.CenterScreen; Size = new Size(790, 520); MinimumSize = new Size(680, 400);
-            Font = new Font("Microsoft YaHei UI", 10); BackColor = Ui.Background;
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 58, Padding = new Padding(14, 10, 5, 0) };
-            record = Ui.Button(actions, "ToggleRecording", "● 开始录音 · Alt+V", toggle);
-            Ui.Button(actions, "PlayClip", "▶ 试听", delegate { Clip clip = Selected(); if (clip != null) play(clip.Path); });
-            Ui.Button(actions, "StopPlayback", "停止试听", stopPlayback);
-            Ui.Button(actions, "RenameClip", "重命名", RenameSelected);
-            Ui.Button(actions, "SaveClipAs", "另存为…", SaveSelected);
-            Ui.Button(actions, "OpenAudioFolder", "打开文件夹", delegate { System.Diagnostics.Process.Start(store.Root); });
-            list = new ListView { Name = "AudioClips", Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, BorderStyle = BorderStyle.None };
-            list.Columns.Add("声音片段", 240); list.Columns.Add("时长", 85); list.Columns.Add("大小", 90); list.Columns.Add("时间", 200);
+            store = clips; listen = play;
+            BuildLayout();
+            record.Click += delegate { toggle(); };
+            playClip.Click += delegate { Clip clip = Selected(); if (clip != null) play(clip.Path); };
+            stopClip.Click += delegate { stopPlayback(); };
+            rename.Click += delegate { RenameSelected(); };
+            saveAs.Click += delegate { SaveSelected(); };
+            openFolder.Click += delegate { System.Diagnostics.Process.Start(store.Root); };
             list.DoubleClick += delegate { Clip clip = Selected(); if (clip != null) listen(clip.Path); };
-            status = new Label { Name = "RecorderStatus", Dock = DockStyle.Bottom, Height = 58, Padding = new Padding(14, 9, 0, 0), ForeColor = Color.DimGray, Text = "Alt+V 开始，再按一次停止并保存。\n来源：仅系统播放声音；本工具不采集麦克风。" };
-            Controls.Add(list); Controls.Add(status); Controls.Add(actions);
             FormClosing += delegate(object sender, FormClosingEventArgs e) { if (!realClose && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
             Reload(null);
         }
         internal void SetStatus(RecordingState state, string message)
-        { record.Enabled = state != RecordingState.Saving; record.Text = state == RecordingState.Recording || state == RecordingState.Starting ? "■ 停止并保存 · Alt+V" : state == RecordingState.Saving ? "正在保存…" : "● 开始录音 · Alt+V"; status.Text = message; }
+        { record.Enabled = state != RecordingState.Saving; record.Text = state == RecordingState.Recording || state == RecordingState.Starting ? "■ 停止并保存 · Alt+V" : state == RecordingState.Saving ? "正在保存…" : "● 开始录音 · Alt+V"; ShowRecording(state == RecordingState.Recording || state == RecordingState.Starting); status.Text = message; }
         internal void Reload(string selected)
         {
             list.BeginUpdate(); try
@@ -162,10 +150,9 @@ namespace LightAudio
         private void RenameSelected()
         {
             Clip clip = Selected(); if (clip == null) return;
-            using (Form dialog = new Form { Text = "重命名声音片段", ClientSize = new Size(390, 120), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, Font = Font })
+            using (Form dialog = RenameDialog())
             {
-                TextBox title = new TextBox { Text = clip.Title, MaxLength = 80, Location = new Point(18, 18), Width = 350 };
-                Button save = new Button { Text = "保存", Location = new Point(270, 68), Size = new Size(95, 32), DialogResult = DialogResult.OK }; dialog.Controls.AddRange(new Control[] { title, save }); dialog.AcceptButton = save;
+                TextBox title = new TextBox { Text = clip.Title, MaxLength = 80 }; RenameDialogControls(dialog, title);
                 if (dialog.ShowDialog(this) == DialogResult.OK) try { store.Rename(clip.Path, title.Text); Reload(clip.Path); } catch (Exception e) { MessageBox.Show(this, e.Message, "名称未保存"); }
             }
         }

@@ -1,10 +1,10 @@
 name: Light Tools (Windows)
 on:
   pull_request:
-    paths: ['desktop/light-tools/**', 'desktop/light-capture/**', 'desktop/light-audio/**', '.github/workflows/light-tools.yml']
+    paths: ['desktop/light-tools/**', 'desktop/light-capture/**', 'desktop/light-audio/**', 'desktop/shared/**', '.github/workflows/light-tools.yml']
   push:
     branches: [main]
-    paths: ['desktop/light-tools/**', 'desktop/light-capture/**', 'desktop/light-audio/**', '.github/workflows/light-tools.yml']
+    paths: ['desktop/light-tools/**', 'desktop/light-capture/**', 'desktop/light-audio/**', 'desktop/shared/**', '.github/workflows/light-tools.yml']
   workflow_dispatch:
 permissions:
   contents: read

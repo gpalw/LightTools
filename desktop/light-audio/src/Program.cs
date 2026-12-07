@@ -118,6 +118,7 @@ namespace LightAudio
             };
             if (!hosted) menu.Items.Add(startupItem);
             menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("退出轻录音", null, delegate { RequestExit("tray menu"); });
+            LightUi.Kit.Menu(menu);
             tray = new NotifyIcon { Icon = idleIcon, Text = "轻录音 · Alt+V", Visible = !hosted, ContextMenuStrip = menu }; tray.DoubleClick += delegate { OpenLibrary(null); };
             badge = new RecordingBadge(); badge.ToggleRequested += Toggle;
             saved = new SavedCard(Listen, OpenLibrary);

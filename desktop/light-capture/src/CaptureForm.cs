@@ -8,7 +8,8 @@ using System.Windows.Forms;
 
 namespace LightCapture
 {
-    internal sealed class CaptureForm : Form
+    // 截图编辑浮层的行为。工具栏布局和外观在 CaptureForm.Layout.cs。
+    internal sealed partial class CaptureForm : Form
     {
         private readonly Bitmap shot;
         private readonly Action<string> notify;
@@ -30,21 +31,11 @@ namespace LightCapture
         private Color ink = Color.FromArgb(255, 81, 93);
         private int strokeWidth = 3, dragHandle = -1;
         private bool dragging, creating, moving, closing;
-        private readonly Panel bar;
-        private readonly FlowLayoutPanel toolRow, actionRow;
         private readonly ToolbarPreferences preferences;
-        private readonly Button[] pinnedButtons = new Button[2];
-        private readonly Button[] colorButtons = new Button[3];
-        private readonly Button selectButton, moreButton, widthButton;
-        private readonly FlowLayoutPanel colorSlots;
-        private readonly Label toolStatus;
-        private readonly TextSizePicker textSizePicker;
         private int textSizeBeforePicker;
         private Point textPreviewPosition;
-        private readonly ToolTip tips = new ToolTip();
         private SceneTextBox textInput;
         private Point textPosition;
-        private readonly Color accent = Color.FromArgb(49, 214, 157);
         private readonly Font labelFont = new Font("Microsoft YaHei UI", 10, FontStyle.Regular, GraphicsUnit.Pixel);
         private Rectangle hintArea;
 
@@ -58,59 +49,13 @@ namespace LightCapture
             AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
             Bounds = bounds; TopMost = true; ShowInTaskbar = false; KeyPreview = true; DoubleBuffered = true;
             Font = new Font("Microsoft YaHei UI", 9); Cursor = Cursors.Cross; BackColor = Color.FromArgb(20, 24, 30);
-            bar = new Panel { Size = new Size(484, 90), BackColor = Color.FromArgb(34, 40, 48), Visible = false, Padding = new Padding(7) };
-            toolRow = new FlowLayoutPanel { Location = new Point(7, 6), Size = new Size(470, 35), WrapContents = false, BackColor = Color.Transparent };
-            actionRow = new FlowLayoutPanel { Location = new Point(7, 46), Size = new Size(470, 36), WrapContents = false, BackColor = Color.Transparent };
-            bar.Controls.Add(toolRow); bar.Controls.Add(actionRow); Controls.Add(bar);
-            selectButton=AddButton(toolRow,"选区/编辑",78,delegate{CommitText();SetTool(Tool.Select);},"点击标注选中，拖动移动；双击文字修改；Delete 删除；空白处移动选区");
-            for(int i=0;i<2;i++)
-            {
-                int slot=i;
-                pinnedButtons[i]=AddButton(toolRow,ToolbarPreferences.ToolName(preferences.Pinned[i]),68,delegate{CommitText();SetTool(preferences.Pinned[slot]);},"短按使用；长按更换常用工具，自动记住",delegate{ShowPinnedMenu(slot);});
-            }
-            moreButton=AddButton(toolRow,"更多",68,delegate{ShowAllTools();},"查看全部标注工具");
-            AddButton(toolRow, "撤销", 62, delegate { Undo(); }, "Ctrl+Z");
-            toolStatus=new Label{AutoSize=false,Size=new Size(99,32),ForeColor=Color.FromArgb(173,185,198),TextAlign=ContentAlignment.MiddleLeft,Margin=new Padding(4,0,0,0)};toolRow.Controls.Add(toolStatus);
-            colorSlots=new FlowLayoutPanel{Size=new Size(114,34),Margin=new Padding(0),WrapContents=false};actionRow.Controls.Add(colorSlots);
-            for(int i=0;i<3;i++)
-            {
-                int slot=i;
-                colorButtons[i]=AddButton(colorSlots,"●",34,delegate{SelectColor(slot);},"短按使用颜色 "+(slot+1)+"；长按改色，自动记住",delegate{CustomizeColor(slot);});
-                colorButtons[i].ForeColor=preferences.Colors[i];colorButtons[i].Font=new Font("Microsoft YaHei UI",13);
-            }
-            widthButton = AddButton(actionRow, "粗细 3", 78, CycleSizeOrStroke, "文字：短按切换字号，长按输入或滑动调节；其他工具切换粗细",delegate{if(tool==Tool.Text)ShowTextSizePicker();else CycleSizeOrStroke();});
-            AddButton(actionRow, "重选", 55, delegate { ResetSelection(); }, "清除选区和标注，重新框选");
-            AddButton(actionRow, "保存", 60, delegate { Save(); }, "Ctrl+S · 保存 PNG");
-            AddButton(actionRow, "取消", 55, delegate { Close(); }, "Esc / 右键");
-            Button done = AddButton(actionRow, "完成 ✓", 84, delegate { Finish(); }, "Enter / 双击 / Ctrl+C · 复制截图");
-            done.BackColor = accent; done.ForeColor = Color.FromArgb(13, 39, 29);
-            if (aiAction != null)
-            {
-                bar.Height = 132;
-                FlowLayoutPanel aiRow = new FlowLayoutPanel { Location = new Point(7, 88), Size = new Size(470, 36), WrapContents = false, BackColor = Color.Transparent };
-                bar.Controls.Add(aiRow);
-                AddButton(aiRow, "提取文字", 94, delegate { StartAi(false); }, "提取选区内的文字，需要配置 OpenAI API").Name = "ExtractCaptureText";
-                AddButton(aiRow, "翻译", 76, delegate { StartAi(true); }, "提取并翻译选区，需要配置 OpenAI API").Name = "TranslateCaptureText";
-                aiRow.Controls.Add(new Label { Text = "AI · 按需使用", ForeColor = Color.FromArgb(173, 185, 198), Size = new Size(160, 32), TextAlign = ContentAlignment.MiddleLeft });
-            }
-            textSizePicker=new TextSizePicker();Controls.Add(textSizePicker);
-            textSizePicker.ValueChanged+=delegate(int value){SetTextSize(value,false);};
-            textSizePicker.Confirmed+=delegate{CloseTextSizePicker(true);};
+            BuildToolbar();
             SetTool(Tool.Select);
             Rectangle active = Screen.FromPoint(Cursor.Position).Bounds; active.Offset(-bounds.X, -bounds.Y);
             hintArea = new Rectangle(active.X + Math.Max(8, (active.Width - 460) / 2), active.Y + 28, Math.Min(460, active.Width - 16), 42);
             MouseDown += OnDown; MouseMove += OnMove; MouseUp += OnUp;
             MouseDoubleClick += OnCanvasDoubleClick;
             KeyDown += OnKeys;
-        }
-        private Button AddButton(FlowLayoutPanel row, string text, int width, Action action, string tip, Action longPress = null)
-        {
-            Button button = longPress==null ? new Button() : new LongPressButton();
-            button.Text=text;button.Size=new Size(width,32);button.Margin=new Padding(1,0,3,0);
-            button.FlatStyle=FlatStyle.Flat;button.BackColor=Color.FromArgb(46,54,64);button.ForeColor=Color.FromArgb(232,237,244);button.TabStop=false;button.Cursor=Cursors.Hand;
-            if(longPress!=null)((LongPressButton)button).LongPressed+=delegate{longPress();};
-            button.FlatAppearance.BorderSize = 0; button.Click += delegate { if(textSizePicker!=null && textSizePicker.Visible && button!=widthButton)CloseTextSizePicker(true);action(); };
-            row.Controls.Add(button); tips.SetToolTip(button, tip); return button;
         }
         private void SavePreferences()
         {try{preferences.Save();}catch(IOException e){Program.Log("toolbar settings failed: "+e.Message);}catch(UnauthorizedAccessException e){Program.Log("toolbar settings failed: "+e.Message);}}
@@ -179,7 +124,7 @@ namespace LightCapture
                     SetTool(selected);
                 };menu.Items.Add(item);
             }
-            menu.Closed+=delegate{BeginInvoke((Action)delegate{menu.Dispose();});};
+            LightUi.Kit.Menu(menu);menu.Closed+=delegate{BeginInvoke((Action)delegate{menu.Dispose();});};
             menu.Show(pinnedButtons[slot],new Point(0,pinnedButtons[slot].Height));
         }
         private void ShowAllTools()
@@ -190,25 +135,7 @@ namespace LightCapture
                 Tool selected=choice;string name=ToolbarPreferences.ToolName(choice)+(choice==Tool.Mosaic?"（无颜色）":"");
                 ToolStripMenuItem item=new ToolStripMenuItem(name){Checked=tool==choice};item.Click+=delegate{SetTool(selected);};menu.Items.Add(item);
             }
-            menu.Closed+=delegate{BeginInvoke((Action)delegate{menu.Dispose();});};menu.Show(moreButton,new Point(0,moreButton.Height));
-        }
-        private void RefreshToolOptions()
-        {
-            for(int i=0;i<2;i++)
-            {
-                pinnedButtons[i].Text=ToolbarPreferences.ToolName(preferences.Pinned[i]);
-                bool active=preferences.Pinned[i]==tool;pinnedButtons[i].BackColor=active?Color.FromArgb(37,92,76):Color.FromArgb(46,54,64);pinnedButtons[i].ForeColor=active?accent:Color.FromArgb(232,237,244);
-            }
-            selectButton.BackColor=tool==Tool.Select?Color.FromArgb(37,92,76):Color.FromArgb(46,54,64);
-            selectButton.ForeColor=tool==Tool.Select?accent:Color.FromArgb(232,237,244);
-            bool extra=tool!=Tool.Select && Array.IndexOf(preferences.Pinned,tool)<0;
-            moreButton.Text=extra?ToolbarPreferences.ToolName(tool):"更多";moreButton.ForeColor=extra?accent:Color.FromArgb(232,237,244);
-            toolStatus.Text=selectedMark!=null?"拖动 · Del 删除":tool==Tool.Select?"点击标注编辑":tool==Tool.Mosaic?"马赛克 · 无颜色":"当前："+ToolbarPreferences.ToolName(tool);
-            // Keep the options row stable in width while hiding irrelevant color controls.
-            foreach(Control control in colorSlots.Controls)control.Visible=ToolbarPreferences.UsesColor(tool);
-            for(int i=0;i<3;i++){colorButtons[i].ForeColor=preferences.Colors[i];colorButtons[i].BackColor=preferences.SelectedColor==i?Color.FromArgb(76,88,102):Color.FromArgb(46,54,64);}
-            widthButton.Text=tool==Tool.Mosaic?"颗粒 "+(8+strokeWidth*2):tool==Tool.Text?"字号 "+preferences.FontSize:"粗细 "+strokeWidth;
-            widthButton.Visible=tool!=Tool.Select;
+            LightUi.Kit.Menu(menu);menu.Closed+=delegate{BeginInvoke((Action)delegate{menu.Dispose();});};menu.Show(moreButton,new Point(0,moreButton.Height));
         }
         private void SetTool(Tool next)
         {
@@ -233,8 +160,8 @@ namespace LightCapture
             { if (HasSelection) outside.Exclude(selection); g.FillRegion(shade, outside); }
             if (!HasSelection)
             {
-                using (Brush b = new SolidBrush(Color.FromArgb(235, 30, 37, 46))) g.FillRectangle(b, hintArea);
-                TextRenderer.DrawText(g, "拖动框选截图   ·   Alt+A   ·   Esc / 右键取消", Font, hintArea, Color.FromArgb(231, 239, 246), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                using (Brush b = new SolidBrush(Color.FromArgb(235, LightUi.Theme.Dark.Background))) g.FillRectangle(b, hintArea);
+                TextRenderer.DrawText(g, "拖动框选截图   ·   Alt+A   ·   Esc / 右键取消", Font, hintArea, LightUi.Theme.Dark.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
             GraphicsState state = g.Save(); g.SetClip(selection);
@@ -259,7 +186,7 @@ namespace LightCapture
             string label = selection.Width + " × " + selection.Height;
             Size size = TextRenderer.MeasureText(label, labelFont);
             Rectangle badge = new Rectangle(Math.Max(0, selection.X), selection.Y > 28 ? selection.Y - 25 : selection.Y + 5, size.Width + 14, 22);
-            using (Brush b = new SolidBrush(Color.FromArgb(30, 37, 46))) g.FillRectangle(b, badge);
+            using (Brush b = new SolidBrush(LightUi.Theme.Dark.Background)) g.FillRectangle(b, badge);
             TextRenderer.DrawText(g, label, labelFont, badge, Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
         }
         private Point[] Handles()
