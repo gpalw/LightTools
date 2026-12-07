@@ -23,3 +23,7 @@
 界面样式集中在 [`desktop/shared/ui`](desktop/shared/ui/README.md)：改配色、字体看 `Theme.cs`，改某个窗口的排布看对应的 `*.Layout.cs`，功能代码不受影响。
 
 [使用、安装与回滚](desktop/light-tools/README.md) · [轻文本验证记录](desktop/light-tools/TEXT-VALIDATION.md) · [迁移来源](desktop/light-tools/BASELINE.md)
+
+## 许可证
+
+本项目采用 MIT 许可证。版权归 gpalw（2026）。[LICENSE](LICENSE)
