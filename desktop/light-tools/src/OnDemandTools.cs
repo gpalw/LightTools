@@ -73,9 +73,13 @@ namespace LightTools
         public ToolAction[] Actions { get { return new[] { new ToolAction("开始 / 停止录音 · Alt+V", Toggle), new ToolAction("声音片段…", OpenLibrary), new ToolAction("打开录音文件夹", delegate { string folder = Path.Combine(LightAudio.Program.DataDir, "Recordings"); Directory.CreateDirectory(folder); Process.Start(folder); }) }; } }
         public Control CreateSettings()
         {
-            FlowLayoutPanel p = Shell.Column(); p.Controls.Add(Shell.Note("Alt+V 开始 / 停止录音；首次使用才加载。\n仅录制系统播放声音，不打开麦克风。"));
-            p.Controls.Add(Shell.Note("保存完成后释放采集引擎；提示结束、列表关闭且试听停止后释放会话。\n声音片段保留在本机，不自动删除，也不上传。"));
-            p.Controls.Add(Shell.Note(Path.Combine(LightAudio.Program.DataDir, "Recordings"))); return p;
+            FlowLayoutPanel p = Shell.Column();
+            p.Controls.Add(Shell.Section("快捷键")); p.Controls.Add(Shell.Key("Alt+V", "开始录音，再按一次停止并保存"));
+            p.Controls.Add(Shell.Note("首次使用时才加载录音组件。只录制电脑播放的声音，不会打开麦克风。"));
+            p.Controls.Add(Shell.Section("资源与隐私"));
+            p.Controls.Add(Shell.Note("保存完成后释放采集引擎；提示结束、列表关闭且试听停止后释放整个会话。"));
+            p.Controls.Add(Shell.Note("声音片段只保存在本机，不会自动删除，也不会上传。"));
+            p.Controls.Add(Shell.Section("保存位置")); p.Controls.Add(Shell.PathText(Path.Combine(LightAudio.Program.DataDir, "Recordings"))); return p;
         }
         public void SaveSettings() { }
         public void Dispose() { if (lifetime != null) { lifetime.Stop(); lifetime.Dispose(); lifetime = null; } if (Loaded) session.Current.Changed -= Notify; session.Dispose(); }
@@ -100,7 +104,16 @@ namespace LightTools
         public string Shortcut { get { return "本地图片"; } }
         public string Description { get { return "PNG / JPEG / BMP 互转，另存新文件"; } }
         public ToolAction[] Actions { get { return new[] { new ToolAction("转换图片…", Open) }; } }
-        public Control CreateSettings() { FlowLayoutPanel p = Shell.Column(); p.Controls.Add(Shell.Note("按需加载，不自启动、不上传。\n支持 PNG / JPEG / BMP，单文件转换并另存，已有文件不会被覆盖。\nJPEG、BMP 不保留透明度，透明区域使用白色背景。")); p.Controls.Add(Shell.Note("最大输入 32 MiB、800 万像素、单边 8192；一次只转换一张。\n单次转换有内存和时间限制，关闭窗口会取消尚未完成的转换。")); return p; }
+        public Control CreateSettings()
+        {
+            FlowLayoutPanel p = Shell.Column();
+            p.Controls.Add(Shell.Section("支持的格式"));
+            p.Controls.Add(Shell.Note("PNG / JPEG / BMP 互转，一次一张，另存为新文件，原图和已有文件都不会被覆盖。"));
+            p.Controls.Add(Shell.Note("JPEG、BMP 不保留透明度，透明区域使用白色背景。"));
+            p.Controls.Add(Shell.Section("限制"));
+            p.Controls.Add(Shell.Note("最大输入 32 MiB、800 万像素、单边 8192 像素。单次转换有内存和时间上限，关闭窗口会取消尚未完成的转换。"));
+            p.Controls.Add(Shell.Callout("按需加载，不自启动，不上传。")); return p;
+        }
         public void SaveSettings() { }
         public void Dispose() { if (Loaded) session.Current.SessionClosed -= OnClosed; session.Dispose(); }
     }

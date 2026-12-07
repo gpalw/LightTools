@@ -162,7 +162,6 @@ namespace LightCapture
             forceOwn = File.Exists(settingsPath);
             icon = MakeIcon();
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Font = new Font("Microsoft YaHei UI", 10);
             status = new ToolStripMenuItem("Alt+A · 微信优先，自动补位") { Enabled = false }; menu.Items.Add(status);
             menu.Items.Add("截图（始终使用轻截图）", null, delegate { Request(true); });
             menu.Items.Add("截图历史…", null, delegate { OpenHistory(null); });
@@ -177,6 +176,7 @@ namespace LightCapture
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("使用说明", null, delegate { MessageBox.Show("Alt+A：微信有截图响应时用微信，否则自动使用轻截图。\n\n拖动框选；拖动边角可调整大小；拖动选区内部可移动。\n两个常用工具位：短按使用，长按约 0.6 秒更换并记住。\n更多：选择矩形、椭圆、箭头、画笔、文字、马赛克。\n三个颜色位：短按使用，长按约 0.6 秒改色并记住。\n马赛克只调颗粒，不使用颜色。\n字号：短按切换；长按输入数字或拖动滑块，实时预览。\n尚未输入时显示临时示例，示例不会进入最终截图。\n字号面板内 Enter 确认，Esc 还原。\n文字输入时背景透出截图；Enter 确认，Shift+Enter 换行。\n完成前：点“选区/编辑”选中标注，拖动移动、角点缩放。\n双击文字修改；选中后可改颜色、粗细、字号；Delete 删除。\nCtrl+Z 可撤销标注修改；完成后的 PNG 不保留可编辑图层。\n空白处双击 / Enter / Ctrl+C：复制到剪贴板\nCtrl+S：保存 PNG    Ctrl+Z：撤销\nEsc / 右键：取消\n\n双击托盘图标打开历史；默认只保留今天，可调整天数。\n历史里“收藏 / 保留”的截图不会自动清理，可只看收藏。\n微信运行时补位最多等待约 1 秒。\n可在托盘菜单启用开机启动。", "轻截图", MessageBoxButtons.OK, MessageBoxIcon.Information); });
             menu.Items.Add("退出轻截图", null, delegate { Close(); });
+            LightUi.Kit.Menu(menu);
             tray = new NotifyIcon { Icon = icon, Visible = !embedded, ContextMenuStrip = menu, Text = "轻截图 · Alt+A" };
             tray.DoubleClick += delegate { OpenHistory(null); };
             callback = OnKeyboard;
@@ -373,12 +373,13 @@ namespace LightCapture
         private void ConfigureRetention()
         {
             if (SettingsRequested != null) { SettingsRequested("capture"); return; }
-            using(Form dialog=new Form{Text="截图历史 · 自动清理",ClientSize=new Size(420,180),FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterScreen,MinimizeBox=false,MaximizeBox=false,Font=new Font("Microsoft YaHei UI",10)})
+            using(Form dialog=new Form{Text="截图历史 · 自动清理",FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false})
             {
-                Label label=new Label{Text="保留最近多少个自然日的截图？",Location=new Point(20,20),AutoSize=true};
-                NumericUpDown days=new NumericUpDown{Minimum=1,Maximum=3650,Value=history.KeepDays,Location=new Point(23,57),Width=100};
-                Label help=new Label{Text="1 = 只保留今天；跨天自动清理更早的截图。\n缩短保留天数后，下次启动或跨天时生效。",Location=new Point(20,90),Size=new Size(380,44)};
-                Button ok=new Button{Text="保存",DialogResult=DialogResult.OK,Location=new Point(300,140),Size=new Size(95,30)};
+                LightUi.Kit.Window(dialog,new Size(420,196));
+                Label label=new Label{Text="保留最近多少个自然日的截图？",Location=new Point(LightUi.Theme.S(22),LightUi.Theme.S(20)),AutoSize=true,Font=LightUi.Theme.Strong};
+                NumericUpDown days=new NumericUpDown{Minimum=1,Maximum=3650,Value=history.KeepDays,Location=new Point(LightUi.Theme.S(24),LightUi.Theme.S(54)),Width=LightUi.Theme.S(100)};LightUi.Kit.Input(days);
+                Label help=new Label{Text="1 = 只保留今天；跨天自动清理更早的截图。\n缩短保留天数后，下次启动或跨天时生效。",Location=new Point(LightUi.Theme.S(22),LightUi.Theme.S(92)),Size=LightUi.Theme.S(380,44),ForeColor=LightUi.Theme.TextMuted};
+                Button ok=new LightUi.UiButton(LightUi.ButtonKind.Primary){Text="保存",DialogResult=DialogResult.OK,Location=new Point(LightUi.Theme.S(300),LightUi.Theme.S(146)),Size=LightUi.Theme.S(98,34)};
                 dialog.Controls.AddRange(new Control[]{label,days,help,ok});dialog.AcceptButton=ok;
                 if(dialog.ShowDialog()==DialogResult.OK){history.SetRetention((int)days.Value);Program.Log("retention days="+history.KeepDays);}
             }

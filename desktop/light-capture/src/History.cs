@@ -76,20 +76,14 @@ namespace LightCapture
         { using (Image image = Image.FromFile(file)) return new Bitmap(image); }
     }
 
-    internal sealed class HistoryForm : Form
+    // 截图历史的行为。界面布局在 HistoryForm.Layout.cs。
+    internal sealed partial class HistoryForm : Form
     {
         private readonly HistoryStore store;
-        private readonly ListView list;
-        private readonly ImageList thumbs;
         // ImageList retains source images until its native handle is created. Keep
         // thumbnails alive across first show / handle recreation, not just Add().
         private readonly List<Bitmap> thumbnailSources=new List<Bitmap>();
-        private readonly PictureBox preview;
-        private readonly Label details;
-        private readonly Label empty;
         private readonly Action retention;
-        private readonly Button favorite;
-        private readonly CheckBox onlyFavorites;
         private readonly Action<Bitmap, bool> aiAction;
         private bool loading;
         private int unreadable;
@@ -97,37 +91,20 @@ namespace LightCapture
         {
             store = archive; retention = changeRetention;
             aiAction = openAi;
-            Text = "轻截图 · 截图历史"; StartPosition = FormStartPosition.CenterScreen; Size = new Size(940, 640); MinimumSize = new Size(740, 480);
-            BackColor = Color.FromArgb(240, 244, 248); Font = new Font("Microsoft YaHei UI", 10);
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 51, Padding = new Padding(10, 8, 5, 5), BackColor = Color.White };
-            AddButton(actions,"复制图片",delegate { CopySelected(); });
-            AddButton(actions,"另存为…",delegate { SaveSelected(); });
-            favorite=AddButton(actions,"收藏 / 保留",ToggleFavorite);favorite.Name="ToggleFavorite";
-            onlyFavorites=new CheckBox{Text="只看收藏",AutoSize=true,Margin=new Padding(3,7,8,0)};onlyFavorites.CheckedChanged+=delegate{Reload(null);};actions.Controls.Add(onlyFavorites);
-            AddButton(actions,"保留天数…",delegate { retention(); UpdateDetails(); });
-            AddButton(actions,"刷新",delegate { Reload(null); });
-            if (aiAction != null)
-            {
-                // Wrap actions on narrower windows instead of clipping AI buttons.
-                actions.Height = 92; actions.WrapContents = true;
-                AddButton(actions, "提取文字", delegate { OpenAi(false); }).Name = "ExtractHistoryText";
-                AddButton(actions, "翻译", delegate { OpenAi(true); }).Name = "TranslateHistoryText";
-            }
-            details = new Label { Dock = DockStyle.Bottom, Height = 36, Padding = new Padding(12, 7, 0, 0), ForeColor = Color.DimGray };
-            SplitContainer split = new SplitContainer { Size = new Size(900,500), Dock = DockStyle.Fill, SplitterDistance = 265, FixedPanel = FixedPanel.Panel1 };
-            thumbs = new ImageList { ImageSize = new Size(176, 106), ColorDepth = ColorDepth.Depth32Bit };
-            list = new ListView { Dock = DockStyle.Fill, View = View.LargeIcon, LargeImageList = thumbs, MultiSelect = false, HideSelection = false, BackColor = Color.White, BorderStyle = BorderStyle.None };
-            preview = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(226, 232, 239), Padding = new Padding(14) };
-            empty = new Label { Dock = DockStyle.Fill, Text = "还没有截图\n\n按 Alt+A 框选并完成，图片会自动出现在这里。", TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(91,107,123), Font = new Font("Microsoft YaHei UI",12), BackColor = preview.BackColor };
-            preview.Controls.Add(empty);
+            BuildLayout();
+            copy.Click += delegate { CopySelected(); };
+            saveAs.Click += delegate { SaveSelected(); };
+            favorite.Click += delegate { ToggleFavorite(); };
+            onlyFavorites.CheckedChanged += delegate { Reload(null); };
+            keepDays.Click += delegate { retention(); UpdateDetails(); };
+            refresh.Click += delegate { Reload(null); };
+            if (extractText != null) extractText.Click += delegate { OpenAi(false); };
+            if (translateText != null) translateText.Click += delegate { OpenAi(true); };
             list.SelectedIndexChanged += delegate { if(!loading)SelectCurrent(); };
             list.DoubleClick += delegate { CopySelected(); };
-            split.Panel1.Controls.Add(list); split.Panel2.Controls.Add(preview); Controls.Add(split); Controls.Add(details); Controls.Add(actions);
             KeyPreview = true; KeyDown += delegate(object sender, KeyEventArgs e) { if(e.Control && e.KeyCode == Keys.C) {CopySelected();e.SuppressKeyPress=true;} else if(e.KeyCode==Keys.Escape) Close(); };
             Reload(null);
         }
-        private static Button AddButton(Control panel,string text,Action action)
-        { Button b=new Button {Text=text,AutoSize=true,Height=32,FlatStyle=FlatStyle.Flat,BackColor=Color.White,Margin=new Padding(3,0,8,0)};b.Click+=delegate{action();};panel.Controls.Add(b);return b; }
         internal int DisplayedCount{get{return list.Items.Count;}}
         internal void PrepareToShow(){IntPtr imageHandle=thumbs.Handle;IntPtr listHandle=list.Handle;}
         internal void Reload(string selectFile)
@@ -150,7 +127,7 @@ namespace LightCapture
                             {
                                 using(Graphics g=Graphics.FromImage(thumb))
                                 {
-                                    g.Clear(Color.FromArgb(233,238,244));double scale=Math.Min(176.0/image.Width,106.0/image.Height);
+                                    g.Clear(LightUi.Theme.Canvas);double scale=Math.Min(176.0/image.Width,106.0/image.Height);
                                     int w=Math.Max(1,(int)(image.Width*scale)),h=Math.Max(1,(int)(image.Height*scale));
                                     g.DrawImage(image,(176-w)/2,(106-h)/2,w,h);
                                 }
@@ -220,10 +197,9 @@ namespace LightCapture
         {if(disposing){loading=true;if(preview.Image!=null){Image old=preview.Image;preview.Image=null;old.Dispose();}list.LargeImageList=null;thumbs.Dispose();ReleaseThumbnailSources();}base.Dispose(disposing);}
     }
 
-    internal sealed class PreviewCard : Form
+    // 截图后的预览小卡片。界面布局在 PreviewCard.Layout.cs。
+    internal sealed partial class PreviewCard : Form
     {
-        private readonly PictureBox picture;
-        private readonly Label caption;
         private string file;
         private readonly Action<string> open;
         private bool dismissed;
@@ -234,12 +210,9 @@ namespace LightCapture
         protected override CreateParams CreateParams {get{CreateParams p=base.CreateParams;p.ExStyle|=0x08000000;return p;}}
         internal PreviewCard(Action<string> openHistory)
         {
-            open=openHistory;FormBorderStyle=FormBorderStyle.FixedToolWindow;Text="轻截图 · 最近一张";ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;ClientSize=new Size(270,228);BackColor=Color.FromArgb(34,40,48);Font=new Font("Microsoft YaHei UI",9);
-            picture=new PictureBox{Location=new Point(8,8),Size=new Size(254,145),SizeMode=PictureBoxSizeMode.Zoom,Cursor=Cursors.Hand,BackColor=Color.FromArgb(24,30,37)};
-            caption=new Label{Location=new Point(8,157),Size=new Size(254,22),ForeColor=Color.FromArgb(196,207,218),TextAlign=ContentAlignment.MiddleCenter};
-            Button copy=new Button{Text="复制",Name="CopyCapture",Location=new Point(8,184),Size=new Size(116,34),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(51,61,73),ForeColor=Color.White,TabStop=false};copy.FlatAppearance.BorderSize=0;
-            Button history=new Button{Text="截图列表",Name="OpenCaptureHistory",Location=new Point(134,184),Size=new Size(128,34),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(49,214,157),ForeColor=Color.FromArgb(13,39,29),TabStop=false};history.FlatAppearance.BorderSize=0;
-            copy.Click+=delegate{CopyCurrent();};history.Click+=delegate{open(file);};picture.Click+=delegate{open(file);};Controls.AddRange(new Control[]{picture,caption,copy,history});
+            open=openHistory;
+            BuildLayout();
+            copy.Click+=delegate{CopyCurrent();};history.Click+=delegate{open(file);};picture.Click+=delegate{open(file);};
             closeTimer=new System.Windows.Forms.Timer{Interval=200};closeTimer.Tick+=delegate{RefreshCountdown();};
         }
         internal void LoadCapture(string path)

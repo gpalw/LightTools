@@ -88,19 +88,17 @@ namespace LightTools
         public ToolAction[] Actions {get{return new[]{new ToolAction("开始截图 · Alt+A",delegate{App.Request(true);}),new ToolAction("截图历史…",delegate{App.OpenHistory(null);}),new ToolAction("最近截图预览",App.ShowLatestPreview)};}}
         public Control CreateSettings()
         {
-            FlowLayoutPanel p=Shell.Column(); p.Controls.Add(Shell.Note("截图快捷键：Alt+A")); own=new CheckBox{AutoSize=true,Text="Alt+A 始终使用轻截图",Checked=App.ForceOwn}; p.Controls.Add(own);
-            p.Controls.Add(Shell.Note("关闭时优先使用微信截图，未响应时自动补位。")); p.Controls.Add(Shell.Note("截图历史保留天数（收藏不自动清理）"));
-            days=new NumericUpDown{Minimum=1,Maximum=3650,Value=App.RetentionDays,Width=150}; p.Controls.Add(days); p.Controls.Add(Shell.Note("文字提取、翻译及模型选择请前往“共享 API”。")); return p;
+            FlowLayoutPanel p=Shell.Column();
+            p.Controls.Add(Shell.Section("快捷键")); p.Controls.Add(Shell.Key("Alt+A","框选截图，Enter 完成，Esc 取消"));
+            own=Shell.Check("Alt+A 始终使用轻截图",App.ForceOwn); p.Controls.Add(own);
+            p.Controls.Add(Shell.Note("关闭时优先使用微信截图，微信未响应时自动补位。"));
+            p.Controls.Add(Shell.Section("截图历史"));
+            days=new NumericUpDown{Minimum=1,Maximum=3650,Value=App.RetentionDays,Width=LightUi.Theme.S(90)}; p.Controls.Add(Shell.Row("保留最近",days,"天"));
+            p.Controls.Add(Shell.Note("1 表示只保留今天。收藏的截图不会自动清理。"));
+            p.Controls.Add(Shell.Callout("文字提取、翻译和模型选择在「共享 API」页设置。")); return p;
         }
         public void SaveSettings(){if(own!=null)App.ApplyPreferences(own.Checked,(int)days.Value);}
         public void Dispose(){App.Dispose();}
-    }
-    internal static class Shell
-    {
-        internal static FlowLayoutPanel Column(){return new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(24)};}
-        internal static Label Note(string text){return new Label{Text=text,AutoSize=true,MaximumSize=new Size(650,0),Margin=new Padding(0,8,0,12)};}
-        internal static Button Button(string text,Action run){Button b=new Button{Text=text,AutoSize=true,MinimumSize=new Size(130,38),Margin=new Padding(0,6,12,6)};b.Click+=delegate{run();};return b;}
-        internal static void Style(Form f){f.Font=new Font("Microsoft YaHei UI",10);f.BackColor=Color.FromArgb(244,247,251);f.ForeColor=Color.FromArgb(30,45,62);f.StartPosition=FormStartPosition.CenterScreen;f.AutoScaleMode=AutoScaleMode.Font;}
     }
     internal sealed class Host : Form
     {
@@ -128,7 +126,8 @@ namespace LightTools
                 capture.App.BeforeCapture = delegate { if (home != null) home.Hide(); if (settings != null) settings.Hide(); };
                 LightCapture.AiUi.SettingsRequested = delegate { OpenSettings("api"); };
                 icon = CreateIcon(); menu = BuildMenu(toolkit.Modules, delegate { OpenSettings("general"); }, RequestExit);
-                menu.Items.Insert(0, new ToolStripMenuItem("打开轻工具", null, delegate { OpenHome(); }));
+                menu.Items.Insert(0, new ToolStripMenuItem("打开轻工具", null, delegate { OpenHome(); }) { Font = LightUi.Theme.Strong });
+                LightUi.Kit.Menu(menu);
                 record = ((ToolStripMenuItem)menu.Items[2]).DropDownItems[0] as ToolStripMenuItem;
                 tray = new NotifyIcon { Icon = icon, Text = "轻工具 · Alt+A 截图 / Alt+V 录音", ContextMenuStrip = menu, Visible = true };
                 tray.DoubleClick += delegate { OpenHome(); };
@@ -141,7 +140,7 @@ namespace LightTools
         }
         internal static ContextMenuStrip BuildMenu(IEnumerable<ILightTool> tools, Action settings, Action quit)
         {
-            ContextMenuStrip m = new ContextMenuStrip { Font = new Font("Microsoft YaHei UI", 10) };
+            ContextMenuStrip m = new ContextMenuStrip { Font = LightUi.Theme.Body };
             foreach (ILightTool tool in tools)
             {
                 ToolStripMenuItem group = new ToolStripMenuItem(tool.Name);
@@ -181,15 +180,7 @@ namespace LightTools
         }
         private void OpenHome()
         {
-            if (home == null || home.IsDisposed)
-            {
-                home = new Form { Text = "轻工具", ClientSize = new Size(650, 630), MinimumSize = new Size(600, 470) }; Shell.Style(home);
-                FlowLayoutPanel p = Shell.Column(); home.Controls.Add(p);
-                p.Controls.Add(new Label { Text = "轻工具", Font = new Font(home.Font.FontFamily, 24, FontStyle.Bold), AutoSize = true });
-                p.Controls.Add(Shell.Note("体积小，用完即走。默认离线，按需打开。"));
-                foreach (ILightTool item in toolkit.Modules) { ILightTool tool = item; p.Controls.Add(Shell.Button(tool.Name + "  ·  " + tool.Shortcut, tool.Actions[0].Run)); p.Controls.Add(Shell.Note(tool.Description)); }
-                p.Controls.Add(Shell.Button("设置", delegate { OpenSettings("general"); }));
-            }
+            if (home == null || home.IsDisposed) home = new HomeWindow(toolkit.Modules, delegate { OpenSettings("general"); });
             Reveal(home);
         }
         internal static void Reveal(Form form) { form.Show(); LightAudio.Native.ShowWindow(form.Handle, 5); form.Activate(); LightAudio.Native.SetForegroundWindow(form.Handle); }
@@ -214,20 +205,5 @@ namespace LightTools
             }
             base.Dispose(disposing);
         }
-    }
-    internal sealed class SettingsWindow : Form
-    {
-        private readonly TabControl tabs;private readonly CheckBox startup;private readonly LightAudio.StartupRegistration registration;private readonly LightCapture.AiSettingsForm api;private readonly IEnumerable<ILightTool> tools;private readonly Label status;
-        internal SettingsWindow(IEnumerable<ILightTool> modules,LightAudio.StartupRegistration startupRegistration)
-        {
-            tools=modules;registration=startupRegistration;Text="轻工具 · 设置";ClientSize=new Size(810,680);MinimumSize=new Size(800,680);Shell.Style(this);
-            tabs=new TabControl{Dock=DockStyle.Fill};TableLayoutPanel bottom=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=76,Padding=new Padding(16),ColumnCount=2,RowCount=1};bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,145));bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));Controls.Add(tabs);Controls.Add(bottom);
-            TabPage general=new TabPage("常规"){Name="general",BackColor=BackColor};FlowLayoutPanel p=Shell.Column();startup=new CheckBox{Text="登录 Windows 后仅启动轻截图",AutoSize=true,Checked=registration.IsEnabled(Application.ExecutablePath)};p.Controls.Add(startup);p.Controls.Add(Shell.Note("登录时只初始化轻截图，其他工具按需加载。\n一个托盘入口；Alt+A 截图，Alt+V 开始 / 停止录音。"));general.Controls.Add(p);tabs.TabPages.Add(general);
-            foreach(ILightTool tool in tools){TabPage page=new TabPage(tool.Name){Name=tool.Id,BackColor=BackColor};page.Controls.Add(tool.CreateSettings());tabs.TabPages.Add(page);}
-            TabPage shared=new TabPage("共享 API"){Name="api",BackColor=BackColor};api=new LightCapture.AiSettingsForm(LightCapture.AiSettingsStore.CurrentUser(),null,true){TopLevel=false,FormBorderStyle=FormBorderStyle.None,Dock=DockStyle.Fill,MinimumSize=Size.Empty};shared.Controls.Add(api);api.Show();tabs.TabPages.Add(shared);
-            Button save=Shell.Button("保存设置",SaveAll);save.Name="SaveAllSettings";save.Dock=DockStyle.Fill;save.Margin=Padding.Empty;bottom.Controls.Add(save,1,0);status=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};bottom.Controls.Add(status,0,0);
-        }
-        internal void SelectPage(string page){if(tabs.TabPages.ContainsKey(page))tabs.SelectedTab=tabs.TabPages[page];}
-        private void SaveAll(){try{if(!api.SaveForHost()){SelectPage("api");status.Text="请检查共享 API 设置。";return;}foreach(ILightTool tool in tools)tool.SaveSettings();if(startup.Checked)registration.Enable(Application.ExecutablePath);else registration.Disable();status.Text="设置已保存。";}catch(Exception e){status.Text="保存未完成："+e.Message;}}
     }
 }

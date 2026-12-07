@@ -23,7 +23,7 @@ namespace LightCapture
         internal void Reset() { Active=false;SuppressClick=false; }
     }
 
-    internal sealed class LongPressButton : Button
+    internal sealed class LongPressButton : LightUi.UiButton
     {
         internal event EventHandler LongPressed;
         private readonly Timer timer=new Timer{Interval=25};
@@ -77,7 +77,7 @@ namespace LightCapture
         {
             base.OnPaint(e);
             if(gesture.Active)
-                using(Brush brush=new SolidBrush(Color.FromArgb(49,214,157)))
+                using(Brush brush=new SolidBrush(LightUi.Theme.Dark.Accent))
                     e.Graphics.FillRectangle(brush,0,Height-2,(int)(Width*gesture.Progress(watch.ElapsedMilliseconds)),2);
         }
         protected override void Dispose(bool disposing)

@@ -26,13 +26,14 @@ namespace LightCapture
         internal int Value{get{return (int)number.Value;}}
         internal TextSizePicker()
         {
-            Size=new Size(314,116);BackColor=Color.FromArgb(34,40,48);Visible=false;
-            Label title=new Label{Text="字号（px）",Location=new Point(12,12),Size=new Size(100,25),ForeColor=Color.White,TextAlign=ContentAlignment.MiddleLeft};
-            number=new NumericUpDown{Minimum=TextSize.Minimum,Maximum=TextSize.Maximum,Value=TextSize.Default,Location=new Point(115,12),Width=85,Font=new Font("Microsoft YaHei UI",10),BackColor=Color.FromArgb(51,61,73),ForeColor=Color.White};
-            Button done=new Button{Text="确定",Location=new Point(216,10),Size=new Size(83,29),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(49,214,157),ForeColor=Color.FromArgb(13,39,29),TabStop=false};
-            done.FlatAppearance.BorderSize=0;done.Click+=delegate{CommitInput();if(Confirmed!=null)Confirmed();};
-            slider=new TrackBar{Minimum=TextSize.Minimum,Maximum=TextSize.Maximum,Value=TextSize.Default,Location=new Point(7,46),Size=new Size(300,34),TickStyle=TickStyle.None,SmallChange=1,LargeChange=8,AutoSize=false};
-            Label hint=new Label{Text="输入数字或拖动滑块 · 实时预览 · Esc 还原",Location=new Point(12,88),Size=new Size(295,23),ForeColor=Color.FromArgb(173,185,198)};
+            Size=LightUi.Theme.S(314,118);BackColor=LightUi.Theme.Dark.Background;Visible=false;
+            Label title=new Label{Text="字号（px）",Location=new Point(LightUi.Theme.S(12),LightUi.Theme.S(14)),Size=LightUi.Theme.S(96,25),ForeColor=LightUi.Theme.Dark.Text,TextAlign=ContentAlignment.MiddleLeft,Font=LightUi.Theme.Small};
+            number=new NumericUpDown{Minimum=TextSize.Minimum,Maximum=TextSize.Maximum,Value=TextSize.Default,Location=new Point(LightUi.Theme.S(110),LightUi.Theme.S(13)),Width=LightUi.Theme.S(88),Font=new Font(LightUi.Theme.UiFamily,10),BackColor=LightUi.Theme.Dark.Surface,ForeColor=LightUi.Theme.Dark.Text,BorderStyle=BorderStyle.FixedSingle};
+            Button done=new LightUi.UiButton(LightUi.ButtonKind.DarkPrimary){Text="确定",Location=new Point(LightUi.Theme.S(214),LightUi.Theme.S(10)),Size=LightUi.Theme.S(88,32),TabStop=false};
+            done.Click+=delegate{CommitInput();if(Confirmed!=null)Confirmed();};
+            slider=new TrackBar{Minimum=TextSize.Minimum,Maximum=TextSize.Maximum,Value=TextSize.Default,Location=new Point(LightUi.Theme.S(7),LightUi.Theme.S(48)),Size=LightUi.Theme.S(300,34),TickStyle=TickStyle.None,SmallChange=1,LargeChange=8,AutoSize=false,BackColor=LightUi.Theme.Dark.Background};
+            Label hint=new Label{Text="输入数字或拖动滑块 · 实时预览 · Esc 还原",Location=new Point(LightUi.Theme.S(12),LightUi.Theme.S(88)),Size=LightUi.Theme.S(295,23),ForeColor=LightUi.Theme.Dark.TextMuted,Font=LightUi.Theme.Small};
+            Resize+=delegate{using(System.Drawing.Drawing2D.GraphicsPath shape=LightUi.Theme.Round(new Rectangle(0,0,Width,Height),LightUi.Theme.S(10)))Region=new Region(shape);};
             number.ValueChanged+=delegate{if(!syncing)SetValue((int)number.Value,true);};
             slider.ValueChanged+=delegate{if(!syncing)SetValue(slider.Value,true);};
             // NumericUpDown normally waits for validation; preview valid typed values immediately.

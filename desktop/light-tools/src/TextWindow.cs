@@ -12,19 +12,15 @@ using System.Windows.Forms;
 
 namespace LightTools
 {
-    internal sealed class TextWindow : Form, IWindowSession
+    // 轻文本的行为。界面布局在 TextWindow.Layout.cs，配色在 shared/ui/Theme.cs。
+    internal sealed partial class TextWindow : Form, IWindowSession
     {
         private sealed class Page { internal JsonNode Parent; internal int Offset; }
         [StructLayout(LayoutKind.Sequential)] private struct ScrollPoint { internal int X, Y; }
         [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, ref ScrollPoint point);
         [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
         internal const int PageSize = 200;
-        private readonly RichTextBox editor;
-        private readonly TreeView tree;
-        private readonly Label position, status;
         private readonly System.Windows.Forms.Timer debounce, colour, flash;
-        private readonly TextBox baseInput, baseOutput;
-        private readonly Button format, compact, validate;
         private JsonSpans document;
         private CancellationTokenSource pending;
         private int version, parsedVersion = -1, colourIndex, colourEnd, flashStart, flashLength, flashVersion;
@@ -35,20 +31,16 @@ namespace LightTools
         internal TreeView Tree { get { return tree; } }
         internal TextWindow()
         {
-            Name = "TextWindow"; Text = "轻文本 · JSON / Base64"; ClientSize = new Size(1060, 720); MinimumSize = new Size(780, 520); Shell.Style(this);
-            TabControl tabs = new TabControl { Dock = DockStyle.Fill }; Controls.Add(tabs);
-            TabPage json = new TabPage("JSON") { BackColor = BackColor }, b64 = new TabPage("Base64 · UTF-8") { BackColor = BackColor }; tabs.TabPages.Add(json); tabs.TabPages.Add(b64);
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 55, Padding = new Padding(10, 4, 0, 0), WrapContents = false, AutoScroll = true };
-            actions.Controls.Add(Shell.Button("打开 UTF-8 JSON…", OpenFile));
-            format = Shell.Button("格式化", async delegate { await Reformat(false); }); compact = Shell.Button("压缩", async delegate { await Reformat(true); }); validate = Shell.Button("校验 / 定位错误", async delegate { await ParseNow(); });
-            actions.Controls.Add(format); actions.Controls.Add(compact); actions.Controls.Add(validate); actions.Controls.Add(Shell.Button("复制 JSON 路径", CopyPointer));
-            status = new Label { Name = "JsonStatus", Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(10, 5, 0, 0), Text = "粘贴或打开 JSON。默认离线，不自动读取剪贴板，也不保存输入。" };
-            SplitContainer split = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(1000, 600), SplitterDistance = 280, FixedPanel = FixedPanel.Panel1 };
-            tree = new TreeView { Name = "JsonTree", Dock = DockStyle.Fill, HideSelection = false, Font = new Font("Microsoft YaHei UI", 9) };
-            editor = new JsonEditorBox { Name = "JsonEditor", Dock = DockStyle.Fill, Font = new Font("Consolas", 11), WordWrap = true, DetectUrls = false, AcceptsTab = true, MaxLength = JsonSpans.MaxCharacters, BackColor = Color.White, ForeColor = Color.FromArgb(30, 45, 62), HideSelection = false, BorderStyle = BorderStyle.None, LanguageOption = RichTextBoxLanguageOptions.UIFonts };
+            BuildLayout();
+            open.Click += delegate { OpenFile(); };
+            format.Click += async delegate { await Reformat(false); };
+            compact.Click += async delegate { await Reformat(true); };
+            validate.Click += async delegate { await ParseNow(); };
+            copyPointer.Click += delegate { CopyPointer(); };
+            encode.Click += delegate { Base64(true); };
+            decode.Click += delegate { Base64(false); };
+            copyResult.Click += delegate { Copy(baseOutput.Text); };
             ((JsonEditorBox)editor).PasteIssue = delegate(string message) { status.Text = message; };
-            position = new Label { Name = "JsonPosition", Dock = DockStyle.Bottom, Height = 27, Padding = new Padding(6, 3, 0, 0), Text = "第 1 行，第 1 列" };
-            split.Panel1.Controls.Add(tree); split.Panel2.Controls.Add(editor); split.Panel2.Controls.Add(position); json.Controls.Add(split); json.Controls.Add(status); json.Controls.Add(actions);
             debounce = new System.Windows.Forms.Timer { Interval = 300 }; debounce.Tick += async delegate { debounce.Stop(); await ParseNow(); };
             colour = new System.Windows.Forms.Timer { Interval = 16 }; colour.Tick += delegate { ColourBatch(); };
             flash = new System.Windows.Forms.Timer { Interval = 900 }; flash.Tick += delegate { ClearFlash(); };
@@ -56,17 +48,9 @@ namespace LightTools
             editor.VScroll += delegate { ScheduleColour(); }; editor.HScroll += delegate { ScheduleColour(); };
             tree.BeforeExpand += delegate(object sender, TreeViewCancelEventArgs e) { Expand(e.Node); };
             tree.AfterSelect += delegate(object sender, TreeViewEventArgs e) { JsonNode node = e.Node == null ? null : e.Node.Tag as JsonNode; if (node != null) Navigate(node); };
-            TableLayoutPanel baseLayout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 1, RowCount = 4 };
-            baseLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45)); baseLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50)); baseLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50)); baseLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            baseLayout.Controls.Add(Shell.Note("UTF-8 文本与标准 Base64 互转。编码不是加密；不会执行解码结果。"), 0, 0);
-            baseInput = new TextBox { Name = "Base64Input", Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Both, WordWrap = false, Font = editor.Font, MaxLength = 4 * JsonSpans.MaxCharacters };
-            baseOutput = new TextBox { Name = "Base64Output", Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Both, WordWrap = false, ReadOnly = true, Font = editor.Font };
-            FlowLayoutPanel baseActions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
-            baseActions.Controls.Add(Shell.Button("UTF-8 编码为 Base64", delegate { Base64(true); })); baseActions.Controls.Add(Shell.Button("Base64 解码为 UTF-8", delegate { Base64(false); }));
-            baseActions.Controls.Add(Shell.Button("复制结果", delegate { Copy(baseOutput.Text); }));
-            baseLayout.Controls.Add(baseInput, 0, 1); baseLayout.Controls.Add(baseActions, 0, 2); baseLayout.Controls.Add(baseOutput, 0, 3); b64.Controls.Add(baseLayout);
             FormClosed += delegate { if (SessionClosed != null) SessionClosed(); };
         }
+        private static readonly Color EditorBack = LightUi.Theme.Surface;
         private void Edited()
         {
             version++; parsedVersion = -1; document = null; if (pending != null) pending.Cancel(); colour.Stop(); flash.Stop(); tree.Nodes.Clear(); status.Text = editor.TextLength == 0 ? "粘贴或打开 JSON。" : "文本已修改，正在等待重新校验…"; debounce.Stop(); debounce.Start(); UpdatePosition();
@@ -135,13 +119,13 @@ namespace LightTools
         private void Highlight(int start, int length)
         {
             ClearFlash(); start = Math.Max(0, Math.Min(start, editor.TextLength)); length = Math.Min(length, editor.TextLength - start);
-            Style(delegate { editor.Select(start, 0); editor.ScrollToCaret(); ScrollPoint scroll = CaptureScroll(); editor.Select(start, length); editor.SelectionBackColor = Color.FromArgb(255, 235, 165); Restore(scroll); });
+            Style(delegate { editor.Select(start, 0); editor.ScrollToCaret(); ScrollPoint scroll = CaptureScroll(); editor.Select(start, length); editor.SelectionBackColor = LightUi.Theme.Highlight; Restore(scroll); });
             flashStart = start; flashLength = length; flashVersion = version; flash.Start(); UpdatePosition();
         }
         private void ClearFlash()
         {
             flash.Stop(); if (flashLength == 0 || flashVersion != version) { flashLength = 0; return; }
-            Style(delegate { int start = editor.SelectionStart, length = editor.SelectionLength; ScrollPoint scroll = CaptureScroll(); editor.Select(flashStart, flashLength); editor.SelectionBackColor = Color.White; editor.Select(start, length); Restore(scroll); }); flashLength = 0;
+            Style(delegate { int start = editor.SelectionStart, length = editor.SelectionLength; ScrollPoint scroll = CaptureScroll(); editor.Select(flashStart, flashLength); editor.SelectionBackColor = EditorBack; editor.Select(start, length); Restore(scroll); }); flashLength = 0;
         }
         private void CopyPointer()
         {
@@ -206,9 +190,9 @@ namespace LightTools
                 while (colourIndex < document.Tokens.Count && document.Tokens[colourIndex].Start <= colourEnd && processed++ < 96 && time.ElapsedMilliseconds < 5)
                 {
                     JsonToken t = document.Tokens[colourIndex++];
-                    Color ink = t.Ink == JsonInk.Key ? Color.FromArgb(0, 90, 165) : t.Ink == JsonInk.String ? Color.FromArgb(25, 125, 70) : t.Ink == JsonInk.Number ? Color.FromArgb(166, 75, 12) : t.Ink == JsonInk.Boolean ? Color.FromArgb(125, 50, 160) : t.Ink == JsonInk.Null ? Color.Gray : Color.FromArgb(30, 45, 62);
+                    Color ink = t.Ink == JsonInk.Key ? LightUi.Theme.Syntax.Key : t.Ink == JsonInk.String ? LightUi.Theme.Syntax.String : t.Ink == JsonInk.Number ? LightUi.Theme.Syntax.Number : t.Ink == JsonInk.Boolean ? LightUi.Theme.Syntax.Boolean : t.Ink == JsonInk.Null ? LightUi.Theme.Syntax.Null : LightUi.Theme.Syntax.Punctuation;
                     editor.Select(t.Start, t.Length); editor.SelectionColor = ink;
-                    if (flashLength == 0 || flashVersion != version || t.Start + t.Length <= flashStart || t.Start >= flashStart + flashLength) editor.SelectionBackColor = Color.White;
+                    if (flashLength == 0 || flashVersion != version || t.Start + t.Length <= flashStart || t.Start >= flashStart + flashLength) editor.SelectionBackColor = EditorBack;
                 }
                 editor.Select(start, length); Restore(scroll);
             });

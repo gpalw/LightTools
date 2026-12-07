@@ -18,4 +18,6 @@
 
 构建完成后运行 `desktop\light-tools\bin\LightTools.exe`，从系统托盘打开各项工具。截图 AI 在设置的「共享 API」页按需启用，密钥由当前 Windows 用户在本机保存。
 
+界面样式集中在 [`desktop/shared/ui`](desktop/shared/ui/README.md)：改配色、字体看 `Theme.cs`，改某个窗口的排布看对应的 `*.Layout.cs`，功能代码不受影响。
+
 [使用、安装与回滚](desktop/light-tools/README.md) · [轻文本验证记录](desktop/light-tools/TEXT-VALIDATION.md) · [迁移来源](desktop/light-tools/BASELINE.md)
