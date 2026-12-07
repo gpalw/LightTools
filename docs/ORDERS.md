@@ -22,7 +22,7 @@
 
 ### O-002 · 单一版本号与发布流水线
 - 负责：Codex
-- 状态：执行中（Codex，2026-12-07）
+- 状态：完成（2026-12-07，PR #3）
 - 依赖：O-001
 - 来源：PO 2026-12-07
 - 内容：
@@ -30,6 +30,7 @@
   2. 新增 `.github/workflows/release.yml`：推送 `v*` tag 时构建、跑完整测试，打包 `LightTools-版本-win-x64.zip`（`LightTools.exe`、两个兼容入口、使用说明、许可证），生成 `SHA256SUMS.txt`，创建 **Release 草稿**（不自动发布）。tag 与 VERSION 不一致时失败。
   3. 用一个测试 tag（如 `v0.0.0-test.1`）在分支上验证流程，验证完删除该 tag 和草稿。
 - 验收：测试 tag 产出完整草稿；正式 tag 由用户决定何时打。
+- 结果：`VERSION` 统一生成显示版本与 EXE 版本信息。临时 tag 的 [Windows 发布流程](https://github.com/gpalw/LightTools/actions/runs/47794988049)通过，已下载核对 ZIP 内容和 SHA-256，并清理测试草稿与 tag。
 
 ### O-003 · 诊断信息导出（后端）
 - 负责：Codex
@@ -69,7 +70,7 @@
 
 ### O-007 · 许可证
 - 负责：Codex
-- 状态：待执行
+- 状态：执行中（Codex，2026-12-07）
 - 来源：PO 2026-12-07
 - 内容：添加 MIT `LICENSE`（版权人 gpalw，2026），README 注明（Q-002）。
 
