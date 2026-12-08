@@ -23,8 +23,8 @@ jobs:
           }
       - name: Build and run the full offline suite
         run: .\desktop\light-tools\test.ps1
-      - name: Package portable Windows toolkit
-        run: .\desktop\light-tools\package.ps1 -Tag $env:GITHUB_REF_NAME -Commit $env:GITHUB_SHA
+      - name: Package Windows installer and portable toolkit
+        run: .\desktop\light-tools\package.ps1 -Tag $env:GITHUB_REF_NAME -Commit $env:GITHUB_SHA -IncludeInstaller
       - name: Create a GitHub Release draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,6 +32,7 @@ jobs:
           $version = & .\desktop\light-tools\version.ps1
           $output = '.\desktop\light-tools\artifacts\release'
           $zip = Join-Path $output "LightTools-$version-win-x64.zip"
+          $setup = Join-Path $output "LightTools-Setup-$version.exe"
           $sums = Join-Path $output 'SHA256SUMS.txt'
-          gh release create $env:GITHUB_REF_NAME $zip $sums --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "LightTools $version" --generate-notes
+          gh release create $env:GITHUB_REF_NAME $zip $setup $sums --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "LightTools $version" --generate-notes
           if ($LASTEXITCODE -ne 0) { throw 'Creating the GitHub Release draft failed.' }
