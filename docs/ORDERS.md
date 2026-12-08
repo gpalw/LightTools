@@ -7,7 +7,7 @@
 
 **当前优先顺序**
 - Codex：O-009（已批准开工，PR #7）→ O-008 的前端测试 → O-003 → O-004
-- Claude：O-004 的后端测试 → O-008 实现（等 Codex 的测试）→ O-005
+- Claude：O-008 实现（等 Codex 的测试）→ O-005 → 发布检查清单
 - Gemini：见 `docs/GEMINI.md`
 
 此顺序优先于下方条目的排列顺序。
@@ -60,16 +60,20 @@
 
 ### O-004 · 发布前稳定性：异常输入与首次运行（后端）
 - 负责：Codex
-- 测试：Claude 写后端单元测试（分支 `review/claude/O-004-tests`）；需要真实环境的场景由 Gemini 做集成测试（U-004）
-- 状态：待执行
-- 依赖：O-010
-- 来源：PO 2026-12-07
-- 内容：让以下情况都不崩溃、给出可理解的提示，并写日志：全新用户（数据目录不存在）首次运行；数据目录不可写；设置文件损坏（`ai-settings.json`、`toolbar.settings`、`retention-days.txt`、`own-only.txt`）；截图历史里有损坏或零字节的图片；录音目录里有损坏的 WAV；Alt+A 或 Alt+V 已被其他程序占用。PO 同时写 `docs/RELEASE-CHECKLIST.md`，列出发布前要人工走一遍的步骤。
-- 接口约定：沿用现有类型（`AiSettingsStore`、`ToolbarPreferences`、`HistoryStore`、`ClipStore`、`Program.DataDir`）。确需新增接口时，Codex 在复述里提出，PO 补进本条后再写测试。
+- 测试：Claude 写后端单元测试（分支 `review/claude/O-004-tests`，PR #9，已就绪）；快捷键被占用、多显示器、录音中退出或注销等需要真实桌面的场景，由 Gemini 做集成测试（U-004）
+- 状态：待执行（Codex 从测试分支拉出 `review/codex/O-004`）
+- 依赖：O-010（已完成）
+- 来源：PO 2026-12-07，2026-12-09 按现有设计收窄
+- 内容：
+  1. 保存 AI 设置时，如果旧的 `ai-settings.json` 读不出来（格式损坏，或密钥不属于当前 Windows 用户），先把它改名为 `ai-settings.json.corrupt-yyyyMMddHHmmss` 保留，再写入新设置，并用 `LightCapture.Program.Log` 记一行（包含 `ai-settings` 和 `corrupt`，不得包含密钥）。读取时保持现有的“读不出就报错提示”（fail closed），不得改成静默回到默认值。
+  2. Alt+A 或 Alt+V 注册失败时程序继续运行，托盘提示写明哪个快捷键不可用，同一次运行只提示一次，并写日志。
+  3. 首次运行、数据目录不可写、行格式设置文件损坏（`toolbar.settings`、`retention-days.txt`）、损坏的录音和截图文件：保持现有的容错行为，由测试固定下来，不得改坏。
+  4. PO 另写 `docs/RELEASE-CHECKLIST.md`，列出发布前要人工走一遍的步骤。
+- 接口约定：不新增接口，沿用 `AiSettingsStore.Save`、`LightCapture.Program.Log`、`ToolbarPreferences`、`HistoryStore`、`ClipStore`、各模块的 `Program.DataDir` 和 `Program.Log`。
 - 验收标准：
-  - 完成定义：Claude 写的异常输入测试全部通过；损坏的设置文件读取后回到默认值，且原文件被改名为 `.corrupt-时间戳` 保留，不被覆盖；快捷键被占用时程序继续运行，托盘提示写明哪个快捷键不可用；以上每种情况在活动日志里各有一行记录；本机和 CI 全部测试通过。
-  - 失败定义：任一情况导致崩溃、卡死、弹出未处理异常对话框；损坏文件被直接删除或覆盖；数据目录不可写时反复弹窗（同一问题最多提示一次）。
-  - 禁止事项：不得修改 Claude 写的测试；不得删除用户的截图、录音、设置文件；不得为通过测试而吞掉异常却不写日志；不得改界面文件。
+  - 完成定义：Claude 写的 7 项测试全部通过（其中“保存前保留损坏文件”在实现前会失败，属于正常）；快捷键被占用时的行为在 PR 里写明本机验证结果，并交给 U-004 复测；本机和 CI 全部测试通过。
+  - 失败定义：任一情况导致崩溃、卡死、弹出未处理异常对话框；损坏的设置文件被直接覆盖或删除；读取损坏的 AI 设置时静默回到默认值；日志里出现 API Key；同一个快捷键问题反复弹出提示。
+  - 禁止事项：不得修改 Claude 写的测试和现有回归测试；不得删除用户的截图、录音、设置文件；不得为了通过测试而吞掉异常却不写日志；不得改界面文件。
 
 ### O-005 · 使用者 README 与开发文档拆分（文档）
 - 负责：Claude
