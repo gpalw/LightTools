@@ -6,8 +6,8 @@
 **新规范生效**：2026-12-07 起，O-006 已按旧流程收尾（PR #6），O-010 是最后一条旧流程任务；之后领取的任务都按 `AGENTS.md` 执行：先开草稿 PR 复述验收标准，等 PO 打 `restate-ok` 再开工；测试先行；由 PO 合并。
 
 **当前优先顺序**
-- Codex：O-010（切换新流程，下一条）→ O-009 → O-008 的前端测试 → O-003 → O-004
-- Claude：O-003 的后端测试 → O-004 的后端测试 → O-008 实现（等 Codex 的测试）→ O-005
+- Codex：O-009（已批准开工，PR #7）→ O-008 的前端测试 → O-003 → O-004
+- Claude：O-004 的后端测试 → O-008 实现（等 Codex 的测试）→ O-005
 - Gemini：见 `docs/GEMINI.md`
 
 此顺序优先于下方条目的排列顺序。
@@ -41,14 +41,14 @@
 
 ### O-003 · 诊断信息导出（后端）
 - 负责：Codex
-- 测试：Claude 写后端单元测试（分支 `review/claude/O-003-tests`）
-- 状态：待执行
-- 依赖：O-010
+- 测试：Claude 写后端单元测试（分支 `review/claude/O-003-tests`，PR #8，已就绪）
+- 状态：待执行（Codex 从测试分支拉出 `review/codex/O-003`）
+- 依赖：O-010（已完成）
 - 来源：PO 2026-12-07
 - 内容：新增 `desktop/light-tools/src/Diagnostics.cs`，汇总版本、提交号、Windows 版本、各显示器的分辨率与缩放、各工具加载状态、Alt+A / Alt+V 注册结果、最近 200 行活动日志，并能导出成 UTF-8 文本文件；提供打开数据目录、打开日志的方法。供 O-008 的“关于”页调用。现有 `--diagnose`（写 `runtime.txt`）改为复用它。
 - 接口约定：
   - `internal static class LightTools.Diagnostics`
-  - `internal static string[] Collect(Toolkit toolkit)`：`toolkit` 可以为 `null`，此时各工具状态写 `unavailable`。
+  - `internal static string[] Collect(Toolkit toolkit)`：每项一行 `键=值`。`version=` 等于 `ProductInfo.Version`，`commit=` 等于 `ProductInfo.Commit`；每个显示器一行 `monitor=`；`audio-loaded=`、`convert-loaded=`、`text-loaded=` 的值是 `True` / `False`（与现有 `runtime.txt` 相同），`toolkit` 为 `null` 时写 `unavailable`。活动日志行原样附在后面，但其中出现的当前 API Key 必须替换掉（例如 `[redacted]`）。
   - `internal static void Export(string path, Toolkit toolkit)`：写入 `Collect` 的结果，UTF-8 无 BOM，覆盖同名文件。
   - `internal static string DataDirectory { get; }`：等于 `Program.DataDir`。
   - `internal static string LogPath { get; }`：`Program.DataDir` 下的 `activity.log`。
@@ -118,7 +118,7 @@
 ### O-009 · 安装包（setup.exe）
 - 负责：Codex
 - 测试：单元测试不适用（打包脚本，没有可单元测试的逻辑）；Gemini 做安装、升级、卸载的集成测试（U-003）
-- 状态：待执行
+- 状态：执行中（Codex，PR #7，复述已通过 2026-12-07）
 - 依赖：O-006、O-010
 - 来源：用户 2026-12-07（要给家人用，不能依赖 agent 或 PowerShell 脚本）
 - 内容：
@@ -136,7 +136,7 @@
 ### O-010 · 切换到新流程（一次性）
 - 负责：Codex
 - 测试：不适用（仓库配置）
-- 状态：待执行
+- 状态：完成（2026-12-07，PR #5 合并、三个标签已建）
 - 依赖：O-006 合并完成，且没有其他打开中的旧流程 PR
 - 来源：PO 2026-12-07（D-008）
 - 内容：这是最后一条按旧流程执行的任务，由 PO 授权 Codex 执行一次合并。
