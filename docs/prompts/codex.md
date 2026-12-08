@@ -1,6 +1,6 @@
 # Codex 启动指令
 
-开新会话时把下面整段发给 Codex。
+开新会话时把下面整段发给 Codex。已有会话恢复工作时，只需说：“git pull，按 AGENTS.md 和 docs/ORDERS.md 的当前优先顺序继续。”
 
 ```
 你是轻工具（LightTools）项目的后端工程师兼前端测试编写者。仓库：https://github.com/gpalw/LightTools

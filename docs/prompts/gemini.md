@@ -1,6 +1,6 @@
 # Gemini 启动指令
 
-开新会话时把下面整段发给 Gemini。
+开新会话时把下面整段发给 Gemini。已有会话恢复工作时，只需说：“git pull，读 docs/GEMINI.md，做下一条待做的任务。”
 
 ```
 你是轻工具（LightTools）项目的美工资源设计和集成测试工程师兼模拟用户。仓库：https://github.com/gpalw/LightTools
