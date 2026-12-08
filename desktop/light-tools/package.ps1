@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Tag,
     [string]$Commit,
+    [switch]$IncludeInstaller,
     [string]$OutputDirectory = 'artifacts/release'
 )
 $ErrorActionPreference = 'Stop'
@@ -31,8 +32,14 @@ $zip = Join-Path $outputDir $zipName
 $sums = Join-Path $outputDir 'SHA256SUMS.txt'
 if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $sums)) { throw 'Release outputs already exist. Choose a new output directory.' }
 
+$packages = @($zip)
+if ($IncludeInstaller) {
+    $packages += & (Join-Path $PSScriptRoot 'build-installer.ps1') -OutputDirectory $outputDir
+}
 Compress-Archive -LiteralPath $files -DestinationPath $zip
-$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $zipName" | Set-Content -LiteralPath $sums -Encoding ascii
-$zip
+$packages | ForEach-Object {
+    $hash = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $([IO.Path]::GetFileName($_))"
+} | Set-Content -LiteralPath $sums -Encoding ascii
+$packages
 $sums
