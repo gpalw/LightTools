@@ -124,12 +124,13 @@ namespace LightTools
         internal readonly AudioTool Audio;
         internal readonly ConvertTool Convert;
         internal readonly TextTool Text;
+        internal readonly TimerTool Timer = new TimerTool();
         internal readonly List<ILightTool> Modules;
         internal Toolkit(Func<ILightTool> createCapture, Func<IAudioSession> createAudio, Func<IWindowSession> createConversion, Func<IWindowSession> createText = null)
         {
             Capture = createCapture(); Audio = new AudioTool(createAudio); Convert = new ConvertTool(createConversion);
             Text = new TextTool(createText ?? delegate { return new TextWindow(); });
-            Modules = new List<ILightTool> { Capture, Audio, Convert, Text };
+            Modules = new List<ILightTool> { Capture, Audio, Convert, Text, Timer };
         }
         internal bool CanExit { get { return !Audio.Busy && ConversionWorker.ActiveCount == 0; } }
         internal bool BeginExit() { Audio.Stop(); Convert.CancelWork(); Text.CancelWork(); return CanExit; }

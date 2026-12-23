@@ -32,8 +32,14 @@ namespace LightTools
 }
 "@ | Set-Content -LiteralPath $generated -Encoding utf8
 $sources = @('src','..\light-capture\src','..\light-audio\src','..\shared\ui') | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot $_) -Filter '*.cs' } | Where-Object { $_.Name -ne 'AssemblyInfo.cs' } | ForEach-Object FullName
+$fxWpf = Join-Path (Split-Path $compiler) 'WPF'
+$metadata = Join-Path $env:WINDIR 'System32\WinMetadata'
+$ocrRefs = @('/r:System.Runtime.WindowsRuntime.dll','/r:System.Runtime.dll','/r:System.Runtime.InteropServices.WindowsRuntime.dll')
+foreach ($name in 'Foundation','Media','Graphics','Globalization','Storage') {
+    $ocrRefs += "/r:$metadata\Windows.$name.winmd"
+}
 try {
-    & $compiler /nologo /target:winexe /main:LightTools.Program /platform:x64 /langversion:5 /optimize+ /warn:4 /codepage:65001 "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')" "/win32icon:$appIcon" "/resource:$appIcon,LightTools.AppIcon" "/resource:$recordingIcon,LightTools.RecordingIcon" "/out:$(Join-Path $outputDir 'LightTools.exe')" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Security.dll /reference:System.Web.Extensions.dll $sources $generated
+    & $compiler @ocrRefs /nologo /target:winexe /main:LightTools.Program /platform:x64 /langversion:5 /optimize+ /warn:4 /codepage:65001 "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')" "/win32icon:$appIcon" "/resource:$appIcon,LightTools.AppIcon" "/resource:$recordingIcon,LightTools.RecordingIcon" "/out:$(Join-Path $outputDir 'LightTools.exe')" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Security.dll /reference:System.Web.Extensions.dll /r:System.Xaml.dll "/r:$fxWpf\PresentationCore.dll" "/r:$fxWpf\PresentationFramework.dll" "/r:$fxWpf\WindowsBase.dll" "/r:$fxWpf\WindowsFormsIntegration.dll" $sources $generated
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed: $LASTEXITCODE" }
     foreach ($legacy in @('LightCapture','LightAudio')) {
         & $compiler /nologo /target:winexe /platform:x64 /langversion:5 /optimize+ /codepage:65001 "/win32icon:$appIcon" "/out:$(Join-Path $outputDir ($legacy + '.exe'))" /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll (Join-Path $PSScriptRoot 'compat\Launcher.cs') (Join-Path $PSScriptRoot 'src\ProductInfo.cs') $generated

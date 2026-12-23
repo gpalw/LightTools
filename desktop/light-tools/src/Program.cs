@@ -26,7 +26,7 @@ namespace LightTools
             File.Copy(legacy, shared, false); // DPAPI ciphertext is preserved; existing shared settings always win.
         }
         internal static int Route(string[] args)
-        { return args.Contains("--quit") ? 9 : args.Contains("--text") ? 8 : args.Contains("--convert") ? 7 : args.Contains("--diagnose") ? 6 : args.Contains("--capture") ? 1 : args.Contains("--history") ? 2 : args.Contains("--toggle") || args.Contains("--record") ? 3 : args.Contains("--audio") ? 4 : args.Contains("--settings") || args.Contains("--ai-settings") ? 5 : 0; }
+        { return args.Contains("--quit") ? 9 : args.Contains("--timer-quiet") ? 11 : args.Contains("--timer") ? 10 : args.Contains("--text") ? 8 : args.Contains("--convert") ? 7 : args.Contains("--diagnose") ? 6 : args.Contains("--capture") ? 1 : args.Contains("--history") ? 2 : args.Contains("--toggle") || args.Contains("--record") ? 3 : args.Contains("--audio") ? 4 : args.Contains("--settings") || args.Contains("--ai-settings") ? 5 : 0; }
         [STAThread] private static void Main(string[] args)
         {
             try
@@ -110,7 +110,7 @@ namespace LightTools
         private ToolStripMenuItem record;
         private Form home;
         private SettingsWindow settings;
-        private bool exiting, disposed, audioHotkey;
+        private bool exiting, disposed, audioHotkey, readHotkey, pickHotkey;
         private readonly System.Windows.Forms.Timer exitTimer;
         protected override void SetVisibleCore(bool value) { base.SetVisibleCore(false); }
         internal Host()
@@ -121,6 +121,9 @@ namespace LightTools
                 // This lightweight host registration does not create an audio session.
                 audioHotkey = LightAudio.Native.RegisterHotKey(Handle, 2, 0x4001, 0x56);
                 toolkit = new Toolkit(delegate { return new CaptureTool(); }, delegate { return new AudioSession(audioHotkey); }, delegate { return new ConversionWindow(); });
+                readHotkey=LightAudio.Native.RegisterHotKey(Handle,3,0x4001,0x54);
+                pickHotkey=LightAudio.Native.RegisterHotKey(Handle,4,0x4005,0x54);
+                toolkit.Timer.ReadKey=readHotkey; toolkit.Timer.PickKey=pickHotkey;
                 capture = (CaptureTool)toolkit.Capture;
                 capture.App.SettingsRequested = OpenSettings;
                 capture.App.BeforeCapture = delegate { if (home != null) home.Hide(); if (settings != null) settings.Hide(); };
@@ -169,8 +172,10 @@ namespace LightTools
             else if (code == 4) toolkit.Audio.OpenLibrary();
             else if (code == 5) OpenSettings("api");
             else if (code == 7) toolkit.Convert.Open();
+            else if (code == 11) toolkit.Timer.EnsureTimer(false);
+            else if (code == 10) toolkit.Timer.Open();
             else if (code == 8) toolkit.Text.Open();
-            else if (code == 6) File.WriteAllLines(Path.Combine(Program.DataDir, "runtime.txt"), toolkit.DiagnosticState().Concat(new[] { "tray=" + tray.Visible, "Alt+A=" + capture.App.HotkeyInstalled, "Alt+V=" + audioHotkey, "startup=" + Program.Startup.IsEnabled(Application.ExecutablePath), "shared-api=" + LightCapture.AiSettingsStore.CurrentUser().PathName }));
+            else if (code == 6) File.WriteAllLines(Path.Combine(Program.DataDir, "runtime.txt"), toolkit.DiagnosticState().Concat(new[] { "tray=" + tray.Visible, "Alt+A=" + capture.App.HotkeyInstalled, "Alt+V=" + audioHotkey, "Alt+T=" + readHotkey, "Alt+Shift+T=" + pickHotkey, "startup=" + Program.Startup.IsEnabled(Application.ExecutablePath), "shared-api=" + LightCapture.AiSettingsStore.CurrentUser().PathName }));
             else OpenHome();
         }
         private void OpenHome()
@@ -184,6 +189,8 @@ namespace LightTools
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == Program.Command) Dispatch(m.WParam.ToInt32());
+            else if (m.Msg == LightAudio.Native.WM_HOTKEY && !exiting && (m.WParam.ToInt32()==3 || m.WParam.ToInt32()==4))
+                toolkit.Timer.Sync(m.WParam.ToInt32()==4);
             else if (m.Msg == LightAudio.Native.WM_HOTKEY && m.WParam.ToInt32() == 2) Dispatch(3);
             base.WndProc(ref m);
         }
@@ -193,6 +200,8 @@ namespace LightTools
             if (disposing && !disposed)
             {
                 disposed = true; LightCapture.AiUi.SettingsRequested = null;
+                if(readHotkey && IsHandleCreated) LightAudio.Native.UnregisterHotKey(Handle,3);
+                if(pickHotkey && IsHandleCreated) LightAudio.Native.UnregisterHotKey(Handle,4);
                 if (audioHotkey && IsHandleCreated) LightAudio.Native.UnregisterHotKey(Handle, 2);
                 if (exitTimer != null) exitTimer.Dispose(); if (tray != null) { tray.Visible = false; tray.Dispose(); }
                 if (settings != null) settings.Dispose(); if (home != null) home.Dispose(); if (toolkit != null) toolkit.Dispose();
