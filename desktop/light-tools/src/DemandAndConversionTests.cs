@@ -70,7 +70,7 @@ namespace LightTools
             {
                 int created = 0, converted = 0;
                 using (Toolkit kit = new Toolkit(delegate { return new FakeTool(); }, delegate { created++; return new FakeAudio(); }, delegate { converted++; return new FakeConversion(); }))
-                using (SettingsWindow window = new SettingsWindow(kit.Modules, new LightAudio.StartupRegistration(Path.Combine(root, "isolated-startup"), "LightTools", "轻工具")))
+                using (SettingsWindow window = new SettingsWindow(kit.Modules, new LoginStartup(Path.Combine(root, "isolated-startup"), Application.ExecutablePath)))
                 {
                     window.SelectPage("general"); window.SelectPage("api");
                     string[] state = kit.DiagnosticState(); Require(state.Contains("audio-loaded=False") && state.Contains("convert-loaded=False"), "diagnostic loaded a module");
