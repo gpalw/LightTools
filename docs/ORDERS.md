@@ -158,8 +158,8 @@
 - 负责：Codex
 - 测试：Claude 写后端测试 `distribution/src/tests/o011_rollback.rs`（分支 `review/claude/O-011-tests`，PR #15）；实现 PR 里由 Codex 在隔离目录重跑 Issue #13 第 1 项的复现表（首发安装器和主线重编版各一遍）
 - 优先级：P0（Issue #13 第 1 项）
-- 状态：待执行（等 Codex 复述）
-- 依赖：GOV-001（PR #14）先合并，评审脚本才会把 Rust 测试当测试文件检查
+- 状态：执行中（复述 PR #17 已打 `restate-ok`，2026-12-26；离线复现口径见 #17 的 PO 评论）
+- 依赖：GOV-001（PR #14）已合并（`aadb350`）
 - 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`；正式渠道 `light-1.3.0`
 - 内容：
   1. **区分三种状态**（恢复策略见 D-010）：
@@ -172,7 +172,7 @@
   5. **提示**：`--open`、`--startup`、`--timer`、`--check` 遇到无可用版本时，弹窗文字统一由 `explain()` 给出：“轻工具当前版本无法使用，且没有可验证的备用版本。请重新运行安装程序 LightSetup.exe 修复。”。`--watch`、`--verify` 仍然不弹窗，只写 `update.log`。其他错误的提示保持原样。
   6. 后台 `--watch`：健康回退按 6 小时间隔；无可用版本按 30 分钟重试并写日志。
   7. **CI**：新增 `.github/workflows/distribution.yml`，在 `windows-latest` 上对改动 `distribution/**` 的 PR 和 `main` 推送运行 `cargo test --locked --bin light-setup`（stable 工具链，需 ≥ 1.89，因为用到 `File::try_lock`）。不得在 CI 中使用发布私钥。
-  8. **范围外**：首版引导程序不会自动替换自身，本条修复只对新安装和重新运行新安装器的用户生效；既有用户迁移见 O-013（Q-005）；正式发布单独审批。
+  8. **范围外**：首版引导程序不会自动替换自身，本条修复只对新安装和重新运行新安装器的用户生效；既有用户迁移见 O-013（Q-005）；正式发布单独审批。`install()` 现在“先 `update()`、后比对引导程序哈希”，已装 1.3.0 的用户运行新安装器会被拒。这个顺序和安全替换流程都归 Q-005 / O-013，本单不改；`install()` 里只把 `update()` 调用机械改成 `Intent::Install`。
 - 接口约定（`distribution/src/main.rs`，crate 根）：
   - `#[derive(Debug, Clone, Copy, PartialEq, Eq)] enum Intent { Check, Install }`
   - `#[derive(Debug, Clone, PartialEq, Eq)] enum Outcome { Installed(String), Current(String), RolledBack { active: String, skipped: String } }`
@@ -192,8 +192,8 @@
 - 负责：Codex
 - 测试：Claude 写后端测试：C# `desktop/light-tools/src/LoginStartupTests.cs`（同时把三处测试里构造设置窗口的参数改成 `LoginStartup`），Rust `distribution/src/tests/o012_startup.rs`（分支 `review/claude/O-012-tests`，PR #16）
 - 优先级：P0（Issue #13 第 2 项）
-- 状态：待执行（O-011 之后领取；两项代码相互独立）
-- 依赖：GOV-001（PR #14）先合并
+- 状态：执行中（复述 PR #18 已打 `restate-ok`，2026-12-26；O-011 之后实现，并在 `distribution.yml` 进入 main 后变基）
+- 依赖：GOV-001（PR #14）已合并（`aadb350`）
 - 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`
 - 内容（登录目标策略见 D-011）：
   1. **登录目标**：通过引导程序安装（程序位于 `<根>\versions.d\<x.y.z>\LightTools.exe`，且 `<根>\LightUpdater.exe` 存在）时，登录项 `Startup\LightTools.lnk` 指向 `<根>\LightUpdater.exe --startup`，工作目录为 `<根>`，登录时先验签、2 秒内崩溃可回退。便携版（其他位置，或没有 `LightUpdater.exe`）仍指向程序自身 `--startup`。
@@ -225,4 +225,4 @@
 - 负责：待定
 - 状态：阻塞（Q-005）
 - 来源：Issue #13“协作依赖”：首版引导不会自动替换自身，修复代码、既有用户迁移和正式发布需要分开处理
-- 内容：等用户决定迁移方式后，PO 再写完整的指令和验收标准。
+- 内容：等用户决定迁移方式后，PO 再写完整的指令和验收标准。已知必须包含：安装器的安全替换流程（先判定身份再改动、停住旧后台检查、原子替换并可还原、保留用户的暂停状态），见 Q-005；选 A 时另加程序侧的登录链接迁移。
