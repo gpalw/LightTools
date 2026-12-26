@@ -158,8 +158,8 @@
 - 负责：Codex
 - 测试：Claude 写后端测试 `distribution/src/tests/o011_rollback.rs`（分支 `review/claude/O-011-tests`，PR #15）；实现 PR 里由 Codex 在隔离目录重跑 Issue #13 第 1 项的复现表（首发安装器和主线重编版各一遍）
 - 优先级：P0（Issue #13 第 1 项）
-- 状态：待执行（等 Codex 复述）
-- 依赖：GOV-001（PR #14）先合并，评审脚本才会把 Rust 测试当测试文件检查
+- 状态：执行中（复述 PR #17 已打 `restate-ok`，2026-12-26；离线复现口径见 #17 的 PO 评论）
+- 依赖：GOV-001（PR #14）已合并（`aadb350`）
 - 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`；正式渠道 `light-1.3.0`
 - 内容：
   1. **区分三种状态**（恢复策略见 D-010）：
@@ -192,8 +192,8 @@
 - 负责：Codex
 - 测试：Claude 写后端测试：C# `desktop/light-tools/src/LoginStartupTests.cs`（同时把三处测试里构造设置窗口的参数改成 `LoginStartup`），Rust `distribution/src/tests/o012_startup.rs`（分支 `review/claude/O-012-tests`，PR #16）
 - 优先级：P0（Issue #13 第 2 项）
-- 状态：待执行（O-011 之后领取；两项代码相互独立）
-- 依赖：GOV-001（PR #14）先合并
+- 状态：执行中（复述 PR #18 已打 `restate-ok`，2026-12-26；O-011 之后实现，并在 `distribution.yml` 进入 main 后变基）
+- 依赖：GOV-001（PR #14）已合并（`aadb350`）
 - 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`
 - 内容（登录目标策略见 D-011）：
   1. **登录目标**：通过引导程序安装（程序位于 `<根>\versions.d\<x.y.z>\LightTools.exe`，且 `<根>\LightUpdater.exe` 存在）时，登录项 `Startup\LightTools.lnk` 指向 `<根>\LightUpdater.exe --startup`，工作目录为 `<根>`，登录时先验签、2 秒内崩溃可回退。便携版（其他位置，或没有 `LightUpdater.exe`）仍指向程序自身 `--startup`。
