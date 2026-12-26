@@ -1,5 +1,6 @@
 $ErrorActionPreference='Stop'
-$r=$env:LT_ROOT
+# WScript expands existing 8.3 paths (e.g. RUNNER~1) when reading links.
+$r=[IO.Path]::GetFullPath($env:LT_ROOT)
 $agent=Join-Path $r 'LightUpdater.exe'
 $w=New-Object -ComObject WScript.Shell
 $menu=Join-Path ([Environment]::GetFolderPath('Programs')) '轻工具'
