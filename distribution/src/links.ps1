@@ -5,12 +5,25 @@ $w=New-Object -ComObject WScript.Shell
 $menu=Join-Path ([Environment]::GetFolderPath('Programs')) '轻工具'
 $startup=Join-Path ([Environment]::GetFolderPath('Startup')) 'LightTools-Update.lnk'
 function Set-LightLink($path,$argument){
- $link=$w.CreateShortcut($path)
- if((Test-Path -LiteralPath $path) -and $link.TargetPath -ne $agent){throw 'Shortcut belongs to another installation'}
- $link.TargetPath=$agent
- $link.Arguments=$argument
- $link.WorkingDirectory=$r
- $link.Save()
+ # WScript.Shell can lose Unicode characters in the .lnk filename on save.
+ # Write under an ASCII name and let .NET publish the original Unicode path.
+ $stage=Join-Path $r ([guid]::NewGuid().ToString('N')+'.lnk')
+ try{
+  $exists=[IO.File]::Exists($path)
+  if($exists){
+   [IO.File]::Copy($path,$stage)
+   if($w.CreateShortcut($stage).TargetPath -ne $agent){throw 'Shortcut belongs to another installation'}
+  }
+  $link=$w.CreateShortcut($stage)
+  $link.TargetPath=$agent
+  $link.Arguments=$argument
+  $link.WorkingDirectory=$r
+  $link.Save()
+  if($exists){[IO.File]::Copy($stage,$path,$true)}
+  else{[IO.File]::Copy($stage,$path)}
+ }finally{
+  if([IO.File]::Exists($stage)){[IO.File]::Delete($stage)}
+ }
 }
 if($env:LT_OP -eq 'refresh'){
  $startupApp=Join-Path ([Environment]::GetFolderPath('Startup')) 'LightTools.lnk'
