@@ -137,6 +137,7 @@ namespace LightTools
                 record = ((ToolStripMenuItem)menu.Items[2]).DropDownItems[0] as ToolStripMenuItem;
                 tray = new NotifyIcon { Icon = icon, Text = "轻工具 · Alt+A 截图 / Alt+V 录音", ContextMenuStrip = menu, Visible = true };
                 tray.DoubleClick += delegate { OpenHome(); };
+                toolkit.HostDiagnosticState = HostDiagnosticState;
                 toolkit.Audio.Changed += UpdateAudioStatus;
                 exitTimer = new System.Windows.Forms.Timer { Interval = 100 };
                 exitTimer.Tick += delegate { if (toolkit.CanExit) { exitTimer.Stop(); Close(); } };
@@ -162,6 +163,15 @@ namespace LightTools
             tray.Icon = toolkit.Audio.Recording ? recordingIcon : icon;
             tray.Text = toolkit.Audio.Recording ? "轻工具 · 正在录音 · Alt+V 停止" : "轻工具 · Alt+A 截图 / Alt+V 录音";
         }
+        private string[] HostDiagnosticState()
+        {
+            return new[] {
+                "tray=" + tray.Visible, "Alt+A=" + capture.App.HotkeyInstalled, "Alt+V=" + audioHotkey,
+                "Alt+T=" + readHotkey, "Alt+Shift+T=" + pickHotkey,
+                "startup=" + Program.Startup.IsEnabled(Application.ExecutablePath),
+                "shared-api=" + LightCapture.AiSettingsStore.CurrentUser().PathName
+            };
+        }
         internal void Dispatch(int code)
         {
             if (exiting) return;
@@ -175,7 +185,7 @@ namespace LightTools
             else if (code == 11) toolkit.Timer.EnsureTimer(false);
             else if (code == 10) toolkit.Timer.Open();
             else if (code == 8) toolkit.Text.Open();
-            else if (code == 6) File.WriteAllLines(Path.Combine(Program.DataDir, "runtime.txt"), toolkit.DiagnosticState().Concat(new[] { "tray=" + tray.Visible, "Alt+A=" + capture.App.HotkeyInstalled, "Alt+V=" + audioHotkey, "Alt+T=" + readHotkey, "Alt+Shift+T=" + pickHotkey, "startup=" + Program.Startup.IsEnabled(Application.ExecutablePath), "shared-api=" + LightCapture.AiSettingsStore.CurrentUser().PathName }));
+            else if (code == 6) Diagnostics.Export(Path.Combine(Program.DataDir, "runtime.txt"), toolkit);
             else OpenHome();
         }
         private void OpenHome()
