@@ -15,8 +15,9 @@
 **前端 / 后端的边界**
 - 前端：`desktop/shared/ui/`（`Theme.cs`、`Widgets.cs`）、各窗口的 `*.Layout.cs`、`desktop/light-tools/src/Shell.cs`、`HomeWindow.cs`。前端代码只放界面结构，以及“把控件事件连到后端已提供的接口”的连线，不放业务逻辑。
 - 后端：其余全部代码，包括行为文件、构建与发布脚本、CI 工作流、安装包。
-- 单元测试：文件名以 `Tests.cs` 结尾的文件（如 `SelfTests.cs`、`TextTests.cs`、`Tests.cs`）。
-- 测试基础设施：`desktop/*/test.ps1`、`.github/workflows/light-*.yml`。归 Codex 维护，但不得借此跳过、屏蔽或放宽任何测试。
+- 单元测试：文件名以 `Tests.cs` 结尾的文件（如 `SelfTests.cs`、`TextTests.cs`、`Tests.cs`），以及 Rust 的 `distribution/src/tests/*.rs`。Rust 测试文件由实现方在 `distribution/src/main.rs` 加一行 `#[cfg(test)] #[path = "tests/<文件>.rs"] mod <名>;` 引入；`main.rs` 里既有的内联 `mod tests` 是历史代码，只允许为新签名做机械修改，不得删改断言（D-012）。
+- 分发：`distribution/`（Rust 引导程序、更新器、签名与发布脚本）属于后端。签名私钥、正式发布和生产服务器只由用户操作。
+- 测试基础设施：`desktop/*/test.ps1`、`.github/workflows/light-*.yml`、`.github/workflows/distribution.yml`、`distribution/env.ps1`。归 Codex 维护，但不得借此跳过、屏蔽或放宽任何测试。
 - 集成测试：`tests/integration/`，归 Gemini。
 
 一条需求两边都要动时，PO 拆成前端、后端两条指令，写明依赖。

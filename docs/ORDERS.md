@@ -5,9 +5,10 @@
 
 **新规范生效**：2026-12-07 起，O-006 已按旧流程收尾（PR #6），O-010 是最后一条旧流程任务；之后领取的任务都按 `AGENTS.md` 执行：先开草稿 PR 复述验收标准，等 PO 打 `restate-ok` 再开工；测试先行；由 PO 合并。
 
-**当前优先顺序**
-- Codex：O-008 的前端测试 → O-003（PR #11）→ O-004；O-009 等 U-003
-- Claude：O-008 实现（等 Codex 的测试）→ O-005 → 发布检查清单
+**当前优先顺序**（PO 2026-12-26 按 Issue #13 调整）
+- **P0**：O-011（回退后的可用性校验）→ O-012（登录启动走引导程序）。两项相互独立，按此顺序领取。开工前先合并 GOV-001（PR #14，评审脚本识别 Rust 测试）。
+- Codex：O-011 → O-012 → O-003（PR #11 待 PO 审查）→ O-004；O-009 阻塞（Q-006）；O-013 阻塞（Q-005）
+- Claude：审 O-011 / O-012 的复述和实现 → O-008 实现（等 Codex 的测试）→ O-005
 - Gemini：见 `docs/GEMINI.md`
 
 此顺序优先于下方条目的排列顺序。
@@ -122,7 +123,7 @@
 ### O-009 · 安装包（setup.exe）
 - 负责：Codex
 - 测试：单元测试不适用（打包脚本，没有可单元测试的逻辑）；Gemini 做安装、升级、卸载的集成测试（U-003）
-- 状态：待合并（PR #7 代码审查通过、CI 通过，等 U-003 无阻断问题）
+- 状态：阻塞（Q-006：本条面向 Inno Setup，与已发布的 Rust 引导通道 light-1.3.0 范围重叠；PR #7 暂不合并）
 - 依赖：O-006、O-010
 - 来源：用户 2026-12-07（要给家人用，不能依赖 agent 或 PowerShell 脚本）
 - 内容：
@@ -152,3 +153,76 @@
   - 完成定义：`main` 上有 `.github/workflows/review.yml`、`automerge.yml`、`.github/scripts/review-policy.sh`；三个标签存在；之后 Codex 的提交署名为 `Codex`。
   - 失败定义：PR #5 内容被改动后才合并；标签名拼写不一致。
   - 禁止事项：不得改 PR #5；不得设置分支保护或改仓库设置（需用户决定）；O-010 之后不得再直接推送 `main`。
+
+### O-011 · P0 回退后的可用性校验与恢复（Rust 引导/更新器）
+- 负责：Codex
+- 测试：Claude 写后端测试 `distribution/src/tests/o011_rollback.rs`（分支 `review/claude/O-011-tests`）；实现 PR 里由 Codex 在隔离目录重跑 Issue #13 第 1 项的复现表（首发安装器和主线重编版各一遍）
+- 优先级：P0（Issue #13 第 1 项）
+- 状态：待执行（等 Codex 复述）
+- 依赖：GOV-001（PR #14）先合并，评审脚本才会把 Rust 测试当测试文件检查
+- 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`；正式渠道 `light-1.3.0`
+- 内容：
+  1. **区分三种状态**（恢复策略见 D-010）：
+     - 当前版本：活动版本 = 最高版本且校验通过，返回 `Current`。活动槽损坏时按现有行为重新下载同一版本修复，返回 `Installed`。
+     - 健康回退：活动版本 ≠ 最高版本、线上候选 = 最高版本、活动槽校验通过，返回 `RolledBack { active, skipped }`。不下载、不启用被跳过的版本，状态文件和所有槽位保持不变。
+     - 无可用版本：回退状态下活动槽校验失败（目录不存在、程序被截断、目录版本与签名版本不同）。后台检查和 `--check` 返回错误，文本以 `No usable version` 开头；最高版本继续隔离，不自动启用；状态和槽位都不改。
+  2. **唯一的修复入口是用户主动运行安装器**（`""` / `--install`，`Intent::Install`）：无可用版本时重新安装最高版本，状态写成 `最高版本||最高版本`（不把不可验证的版本留作上一版）；健康回退时保持回退，不重新启用。
+  3. `rollback()` 在没有上一版、或上一版校验失败时，返回以 `No usable version` 开头的错误（不再是 `Invalid version`），状态不变。
+  4. `--verify` 与 `--check` 结论一致：活动槽不可用时都返回 1，错误文本以 `No usable version` 开头。
+  5. **提示**：`--open`、`--startup`、`--timer`、`--check` 遇到无可用版本时，弹窗文字统一由 `explain()` 给出：“轻工具当前版本无法使用，且没有可验证的备用版本。请重新运行安装程序 LightSetup.exe 修复。”。`--watch`、`--verify` 仍然不弹窗，只写 `update.log`。其他错误的提示保持原样。
+  6. 后台 `--watch`：健康回退按 6 小时间隔；无可用版本按 30 分钟重试并写日志。
+  7. **CI**：新增 `.github/workflows/distribution.yml`，在 `windows-latest` 上对改动 `distribution/**` 的 PR 和 `main` 推送运行 `cargo test --locked --bin light-setup`（stable 工具链，需 ≥ 1.89，因为用到 `File::try_lock`）。不得在 CI 中使用发布私钥。
+  8. **范围外**：首版引导程序不会自动替换自身，本条修复只对新安装和重新运行新安装器的用户生效；既有用户迁移见 O-013（Q-005）；正式发布单独审批。
+- 接口约定（`distribution/src/main.rs`，crate 根）：
+  - `#[derive(Debug, Clone, Copy, PartialEq, Eq)] enum Intent { Check, Install }`
+  - `#[derive(Debug, Clone, PartialEq, Eq)] enum Outcome { Installed(String), Current(String), RolledBack { active: String, skipped: String } }`
+  - `const NO_USABLE: &str = "No usable version";`
+  - `fn update(root: &Path, key: &[u8; 32], local: Option<&Path>, intent: Intent) -> R<Outcome>`：`--watch`、`--check` 用 `Intent::Check`，`""`、`--install` 用 `Intent::Install`。
+  - `fn usable(root: &Path, key: &[u8; 32]) -> R<String>`：校验活动槽，成功返回活动版本，失败的错误以 `NO_USABLE` 开头；`--verify` 调用它。
+  - `fn explain(error: &str) -> String`：以 `NO_USABLE` 开头的错误返回上面的中文提示，其余原样返回。
+  - `rollback(root, key, failed) -> R<String>` 签名不变。
+  - `main.rs` 加一行：`#[cfg(test)] #[path = "tests/o011_rollback.rs"] mod o011_rollback;`
+  - `main.rs` 里既有的内联 `mod tests`：只允许为新签名做机械修改（补 `Intent` 参数、忽略返回值），不得删改断言。
+- 验收标准：
+  - 完成定义：Claude 写的 8 项 Rust 测试和既有内联测试在 Windows CI（新 `distribution.yml`）全部通过；实现 PR 里附 Issue #13 第 1 项复现表的重跑结果，三种活动槽情况下 `--check` 和 `--verify` 都返回 1，健康回退返回 0；C# 回归不受影响。
+  - 失败定义：回退状态下活动槽不可用时 `--check` 仍返回 0；后台或 `--check` 重新下载或启用了被跳过的版本；任何失败路径修改了 `versions` 或删除了槽位；不可验证的版本被写成“上一版”；`--watch` 或 `--verify` 弹窗。
+  - 禁止事项：不得修改 Claude 写的测试；不得删改既有内联测试的断言；不得使用、读取或生成发布私钥；不得修改签名格式、`public.key`、`channel.bin` 格式或下载地址；不得打 `light-*` 标签或发布 Release；不得在 CI 或测试中访问 GitHub 发布资源或生产服务器。
+
+### O-012 · P0 登录启动经过引导程序验签，并统一归属判断
+- 负责：Codex
+- 测试：Claude 写后端测试：C# `desktop/light-tools/src/LoginStartupTests.cs`（同时把三处测试里构造设置窗口的参数改成 `LoginStartup`），Rust `distribution/src/tests/o012_startup.rs`（分支 `review/claude/O-012-tests`）
+- 优先级：P0（Issue #13 第 2 项）
+- 状态：待执行（O-011 之后领取；两项代码相互独立）
+- 依赖：GOV-001（PR #14）先合并
+- 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`
+- 内容（登录目标策略见 D-011）：
+  1. **登录目标**：通过引导程序安装（程序位于 `<根>\versions.d\<x.y.z>\LightTools.exe`，且 `<根>\LightUpdater.exe` 存在）时，登录项 `Startup\LightTools.lnk` 指向 `<根>\LightUpdater.exe --startup`，工作目录为 `<根>`，登录时先验签、2 秒内崩溃可回退。便携版（其他位置，或没有 `LightUpdater.exe`）仍指向程序自身 `--startup`。
+  2. **归属判断统一**：设置窗口、`--enable-startup` / `--disable-startup`、诊断、`links.ps1 refresh` 用同一套规则。属于本安装的：本安装的引导程序 `--startup`；本安装 `versions.d` 下任一版本的 `LightTools.exe --startup`（旧格式）；便携版自身 `--startup`。其余一律视为“其他安装”。
+  3. **同一安装的新旧版本**看到的登录状态一致（都为已开启）；旧版本保存设置时不得把版本路径写回；`Enable()` 遇到旧格式会迁移成引导路径。
+  4. **不碰其他安装**：`Disable()` 只删属于本安装的链接，遇到其他安装的链接保留并返回 `false`；`Enable()` 遇到其他安装的链接抛 `InvalidOperationException`，不覆盖。`LightTools-Update.lnk`（后台检查更新）和 `LightAudio.lnk`（独立轻录音）永远不动。
+  5. **两个开关分开**：“登录启动轻工具”只管 `LightTools.lnk`；“后台检查更新”只管 `LightTools-Update.lnk`（`--pause` / `--resume`）。暂停更新不影响登录启动，关闭登录启动不影响更新检查。设置窗口里把“后台检查更新”做成独立开关属于前端，另排（P1，Claude）。
+  6. **`links.ps1 refresh`**：把属于本安装的旧格式登录链接迁移成 `<根>\LightUpdater.exe --startup`；已是引导路径的保持不变；其他安装的链接不动。
+  7. **诊断**：`--diagnose` 的输出（O-003 合并后为 `Diagnostics.Collect`）加入 `LoginStartup.DescribeLines()` 的两行。
+  8. **兼容**：独立轻录音继续用 `LightAudio.StartupRegistration` 和 `LightAudio.lnk`，行为不变。
+  9. **范围外**：已安装用户的首版引导程序不含新的 `links.ps1`，只能靠新版 `LightTools.exe` 在保存设置时迁移；是否在程序启动时自动迁移、何时发布，见 O-013（Q-005）。
+- 接口约定（C#，`desktop/light-tools/src/LoginStartup.cs`，命名空间 `LightTools`）：
+  - `internal enum LoginTarget { None, Bootstrap, Portable, LegacyVersion, Foreign }`
+  - `internal sealed class LoginStartup`：
+    - `LoginStartup(string startupFolder, string executable)`；`static LoginStartup CurrentUser()`（用户启动文件夹 + `Application.ExecutablePath`）
+    - `string ShortcutPath`（`<startupFolder>\LightTools.lnk`）、`string InstallRoot`（便携版为 `null`）、`string DesiredTarget`
+    - `LoginTarget Inspect()`；`bool IsEnabled()`（`Bootstrap`、`Portable`、`LegacyVersion` 为 `true`）
+    - `void Enable()`：启动文件夹不存在时创建；写 `DesiredTarget` + `--startup`，工作目录为安装根或程序目录；`Foreign` 时抛 `InvalidOperationException`
+    - `bool Disable()`：`Foreign` 时返回 `false` 并保留文件，其余返回 `true`
+    - `string[] DescribeLines()`：`login-start=none|bootstrap|portable|legacy-version|foreign`，`update-check=enabled|paused|not-installed`（`<根>\disabled` 存在为 `paused`，便携版为 `not-installed`）
+  - `SettingsWindow(IEnumerable<ILightTool> modules, LoginStartup login)`；`Program` 的 `--enable-startup` / `--disable-startup` 和设置窗口都用 `LoginStartup.CurrentUser()`。
+  - Rust：`main.rs` 加一行 `#[cfg(test)] #[path = "tests/o012_startup.rs"] mod o012_startup;`
+- 验收标准：
+  - 完成定义：Claude 写的 C# 测试（8 项）、Rust 测试（3 项）和全部既有回归在本机与 Windows CI 通过；实现 PR 里附 Issue #13 第 2 项场景的重跑结果（重定向用户文件夹，不碰真实启动项）：同一安装新旧版本 `IsEnabled` 都为 `true`，旧版本再次保存不会写回版本路径，`Disable` 不删除其他安装的同名链接。
+  - 失败定义：引导安装下登录项仍指向 `versions.d` 里的程序；同一安装的新旧版本对登录状态判断不一致；删除或覆盖了其他安装、后台检查更新或轻录音的链接；暂停更新后登录启动消失，或关闭登录启动后更新检查消失。
+  - 禁止事项：不得修改 Claude 写的测试；不得修改测试机或用户机器上的真实启动项；不得改界面文件（`*.Layout.cs`、`shared/ui`）；不得使用发布私钥、打标签或发布。
+
+### O-013 · 既有 1.3.0 用户的迁移（待定）
+- 负责：待定
+- 状态：阻塞（Q-005）
+- 来源：Issue #13“协作依赖”：首版引导不会自动替换自身，修复代码、既有用户迁移和正式发布需要分开处理
+- 内容：等用户决定迁移方式后，PO 再写完整的指令和验收标准。
