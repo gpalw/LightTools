@@ -17,6 +17,28 @@ const AGENT: &str = "LightUpdater.exe";
 const MAN: &str = "channel.bin";
 const KEY: &[u8; 32] = include_bytes!("../public.key");
 const LIMIT: u64 = 32 * 1024 * 1024;
+const NO_USABLE: &str = "No usable version";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Intent {
+    Check,
+    Install,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Outcome {
+    Installed(String),
+    Current(String),
+    RolledBack { active: String, skipped: String },
+}
+
+fn explain(error: &str) -> String {
+    if error.starts_with(NO_USABLE) {
+        "轻工具当前版本无法使用，且没有可验证的备用版本。请重新运行安装程序 LightSetup.exe 修复。".into()
+    } else {
+        error.into()
+    }
+}
 
 fn version(s: &str) -> R<[u32; 3]> {
     let v: Vec<u32> = s.split('.').map(str::parse).collect::<Result<_, _>>()?;
@@ -160,7 +182,22 @@ fn checked(root: &Path, v: &str, key: &[u8; 32]) -> R<PathBuf> {
     }
     Ok(dir.join(EXE))
 }
-fn update(root: &Path, key: &[u8; 32], local: Option<&Path>) -> R<()> {
+fn require_slot(root: &Path, v: &str, key: &[u8; 32]) -> R<()> {
+    if v.is_empty() {
+        return Err(format!("{NO_USABLE}: empty slot").into());
+    }
+    checked(root, v, key)
+        .map(|_| ())
+        .map_err(|e| format!("{NO_USABLE}: {v}: {e}").into())
+}
+
+fn usable(root: &Path, key: &[u8; 32]) -> R<String> {
+    let active = State::get(root).map_err(|e| format!("{NO_USABLE}: {e}"))?.active;
+    require_slot(root, &active, key)?;
+    Ok(active)
+}
+
+fn update(root: &Path, key: &[u8; 32], local: Option<&Path>, intent: Intent) -> R<Outcome> {
     let _guard = lock(root, "update.lock")?;
     let state = State::get(root)?;
     let stage = root.join("incoming");
@@ -178,8 +215,14 @@ fn update(root: &Path, key: &[u8; 32], local: Option<&Path>) -> R<()> {
         if candidate < highest {
             return Err("Refusing downgrade".into());
         }
-        if candidate == highest && (v != state.active || checked(root, &v, key).is_ok()) {
-            return Ok(());
+        if candidate == highest {
+            match require_slot(root, &state.active, key) {
+                Ok(()) if v == state.active => return Ok(Outcome::Current(v)),
+                Ok(()) => return Ok(Outcome::RolledBack { active: state.active, skipped: v }),
+                // Only explicit repair can retry a quarantined release.
+                Err(e) if v != state.active && intent == Intent::Check => return Err(e),
+                Err(_) => {}
+            }
         }
     }
     let binary = stage.join(EXE);
@@ -196,29 +239,42 @@ fn update(root: &Path, key: &[u8; 32], local: Option<&Path>) -> R<()> {
     fs::rename(binary, dir.join(EXE))?;
     fs::rename(m, dir.join(MAN))?;
     checked(root, &v, key)?;
-    let previous = if state.active == v {
+    let fallback = if state.active == v {
         state.previous
     } else {
         state.active
     };
+    let previous = if fallback != v && checked(root, &fallback, key).is_ok() {
+        fallback
+    } else {
+        String::new()
+    };
     State {
         active: v.clone(),
         previous,
-        highest: v,
+        highest: v.clone(),
     }
     .save(root)?;
     if local.is_none() && !state.highest.is_empty() {
-        shell(root, "refresh")?;
+        refresh_after_commit(root);
     }
-    Ok(())
+    Ok(Outcome::Installed(v))
+}
+
+// A shortcut error after the durable switch must not report a failed update.
+fn refresh_after_commit(root: &Path) {
+    if let Err(e) = shell(root, "refresh") {
+        log(root, &format!("Shortcut refresh failed after version switch: {e}"));
+    }
 }
 fn rollback(root: &Path, key: &[u8; 32], failed: &str) -> R<String> {
     let _guard = lock(root, "update.lock")?;
     let s = State::get(root)?;
     if s.active != failed {
+        require_slot(root, &s.active, key)?;
         return Ok(s.active);
     }
-    checked(root, &s.previous, key)?;
+    require_slot(root, &s.previous, key)?;
     let previous = s.previous;
     State {
         active: previous.clone(),
@@ -227,7 +283,7 @@ fn rollback(root: &Path, key: &[u8; 32], failed: &str) -> R<String> {
     }
     .save(root)?;
     if key == KEY {
-        shell(root, "refresh")?;
+        refresh_after_commit(root);
     }
     Ok(previous)
 }
@@ -313,7 +369,7 @@ fn watch(root: &Path) -> R<()> {
     let mut next = Instant::now();
     while !root.join("disabled").exists() && root.join("versions").is_file() {
         if Instant::now() >= next {
-            let result = update(root, KEY, None);
+            let result = update(root, KEY, None, Intent::Check);
             let seconds = if let Err(e) = result {
                 log(root, &e.to_string());
                 1800
@@ -333,7 +389,7 @@ fn start_watch(root: &Path) -> R<()> {
     Ok(())
 }
 fn install(root: &Path) -> R<()> {
-    update(root, KEY, None)?;
+    update(root, KEY, None, Intent::Install)?;
     let me = env::current_exe()?;
     let agent = root.join(AGENT);
     if agent.exists() && digest(&agent)? != digest(&me)? {
@@ -365,16 +421,12 @@ fn run(root: &Path, arg: &str) -> R<()> {
             shell(root, "resume")?;
             start_watch(root)
         }
-        "--check" => update(root, KEY, None),
+        "--check" => update(root, KEY, None, Intent::Check).map(|_| ()),
         "--rollback" => {
             rollback(root, KEY, &State::get(root)?.active)?;
             Ok(())
         }
-        "--verify" => {
-            let s = State::get(root)?;
-            checked(root, &s.active, KEY)?;
-            Ok(())
-        }
+        "--verify" => usable(root, KEY).map(|_| ()),
         "" | "--install" => install(root),
         _ => Err("Unknown option".into()),
     }
@@ -384,13 +436,25 @@ fn main() {
         .join("Programs/LightTools");
     let arg = env::args().nth(1).unwrap_or_default();
     if let Err(e) = run(&root, &arg) {
-        log(&root, &e.to_string());
-        if !matches!(arg.as_str(), "--watch" | "--check" | "--verify") {
-            let _=system("WindowsPowerShell/v1.0/powershell.exe").env("LT_ERR",e.to_string()).args(["-NoProfile","-NonInteractive","-Command","Add-Type -AssemblyName PresentationFramework; [Windows.MessageBox]::Show($env:LT_ERR,'LightTools')"]).status();
+        let message = e.to_string();
+        log(&root, &message);
+        if !matches!(arg.as_str(), "--watch" | "--verify")
+            && (arg != "--check" || message.starts_with(NO_USABLE))
+        {
+            let shown = system("WindowsPowerShell/v1.0/powershell.exe")
+                .env("LT_ERR", explain(&message))
+                .args(["-NoProfile", "-NonInteractive", "-Command",
+                    "Add-Type -AssemblyName PresentationFramework; [Windows.MessageBox]::Show($env:LT_ERR,'LightTools')"])
+                .status();
+            if let Err(error) = shown {
+                log(&root, &format!("Could not show error: {error}"));
+            }
         }
         std::process::exit(1);
     }
 }
+
+#[cfg(test)] #[path = "tests/o011_rollback.rs"] mod o011_rollback;
 
 #[cfg(test)]
 mod tests {
@@ -426,9 +490,9 @@ mod tests {
         fs::create_dir(&src)?;
         let signing = SigningKey::from_bytes(&[123; 32]);
         let public = signing.verifying_key().to_bytes();
-        let apply = || update(&root, &public, Some(&src));
+        let apply = || update(&root, &public, Some(&src), Intent::Check);
         release(&src, "1.3.0", &signing);
-        assert!(update(&root, KEY, Some(&src)).is_err());
+        assert!(update(&root, KEY, Some(&src), Intent::Check).is_err());
         apply()?;
         apply()?;
         assert_eq!(State::get(&root)?.active, "1.3.0");
