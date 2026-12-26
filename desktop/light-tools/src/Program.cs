@@ -17,7 +17,7 @@ namespace LightTools
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int RegisterWindowMessage(string name);
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr FindWindow(string type, string title);
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
-        internal static LightAudio.StartupRegistration Startup { get { return new LightAudio.StartupRegistration(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "LightTools", "轻工具"); } }
+        internal static LoginStartup Startup { get { return LoginStartup.CurrentUser(); } }
         internal static void Log(string message) { try { Directory.CreateDirectory(DataDir); File.AppendAllText(Path.Combine(DataDir,"activity.log"), DateTimeOffset.Now.ToString("o")+" "+message+Environment.NewLine); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
         internal static void MigrateApi(string legacy, string shared)
         {
@@ -45,7 +45,12 @@ namespace LightTools
                     Environment.ExitCode = HostTests.Run(root, textOnly); return;
                 }
                 Directory.CreateDirectory(DataDir);
-                if (args.Contains("--enable-startup") || args.Contains("--disable-startup")) { if(args.Contains("--enable-startup")) Startup.Enable(Application.ExecutablePath); else Startup.Disable(); return; }
+                if (args.Contains("--enable-startup") || args.Contains("--disable-startup"))
+                {
+                    if (args.Contains("--enable-startup")) Startup.Enable();
+                    else if (!Startup.Disable()) Environment.ExitCode = 1;
+                    return;
+                }
                 bool first;
                 using (Mutex mutex = new Mutex(true,"Local\\LightTools.Singleton.1",out first))
                 {
@@ -175,7 +180,15 @@ namespace LightTools
             else if (code == 11) toolkit.Timer.EnsureTimer(false);
             else if (code == 10) toolkit.Timer.Open();
             else if (code == 8) toolkit.Text.Open();
-            else if (code == 6) File.WriteAllLines(Path.Combine(Program.DataDir, "runtime.txt"), toolkit.DiagnosticState().Concat(new[] { "tray=" + tray.Visible, "Alt+A=" + capture.App.HotkeyInstalled, "Alt+V=" + audioHotkey, "Alt+T=" + readHotkey, "Alt+Shift+T=" + pickHotkey, "startup=" + Program.Startup.IsEnabled(Application.ExecutablePath), "shared-api=" + LightCapture.AiSettingsStore.CurrentUser().PathName }));
+            else if (code == 6)
+            {
+                LoginStartup login = Program.Startup;
+                File.WriteAllLines(Path.Combine(Program.DataDir, "runtime.txt"), toolkit.DiagnosticState().Concat(new[] {
+                    "tray=" + tray.Visible, "Alt+A=" + capture.App.HotkeyInstalled, "Alt+V=" + audioHotkey,
+                    "Alt+T=" + readHotkey, "Alt+Shift+T=" + pickHotkey, "startup=" + login.IsEnabled(),
+                    "shared-api=" + LightCapture.AiSettingsStore.CurrentUser().PathName
+                }).Concat(login.DescribeLines()));
+            }
             else OpenHome();
         }
         private void OpenHome()

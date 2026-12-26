@@ -28,17 +28,22 @@ function Set-LightLink($path,$argument){
 }
 if($env:LT_OP -eq 'refresh'){
  $startupApp=Join-Path ([Environment]::GetFolderPath('Startup')) 'LightTools.lnk'
- if(Test-Path -LiteralPath $startupApp){
-  $link=$w.CreateShortcut($startupApp)
-  $versions=Join-Path $r 'versions.d'
-  if($link.TargetPath.StartsWith(($versions+'\'),[StringComparison]::OrdinalIgnoreCase) -and $link.Arguments -eq '--startup'){
-   $v=([IO.File]::ReadAllText((Join-Path $r 'versions'))).Split('|')[0]
-   if($v -notmatch '^\d+\.\d+\.\d+$'){throw 'version'}
-   $link.WorkingDirectory=Join-Path $versions $v
-   $link.TargetPath=Join-Path $link.WorkingDirectory 'LightTools.exe'
-   $link.Save()
-  }
+ if(![IO.File]::Exists($startupApp) -or ![IO.File]::Exists($agent)){return}
+ if([IO.File]::GetAttributes($startupApp) -band [IO.FileAttributes]::ReparsePoint){return}
+ $link=$w.CreateShortcut($startupApp)
+ if($link.Arguments -cne '--startup' -or ![IO.Path]::IsPathRooted($link.TargetPath)){return}
+ $target=[IO.Path]::GetFullPath($link.TargetPath)
+ $prefix=(Join-Path $r 'versions.d')+'\'
+ if(!$target.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){return}
+ $relative=$target.Substring($prefix.Length)
+ if($relative -notmatch '^([0-9]+\.[0-9]+\.[0-9]+)\\LightTools\.exe$'){return}
+ foreach($part in $Matches[1].Split('.')){
+  [uint32]$n=0
+  if(![uint32]::TryParse($part,[ref]$n) -or $part -cne $n.ToString()){return}
  }
+ $link.TargetPath=$agent
+ $link.WorkingDirectory=$r
+ $link.Save()
  return
 }
 if($env:LT_OP -eq 'install'){

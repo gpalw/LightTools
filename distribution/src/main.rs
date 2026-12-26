@@ -10,6 +10,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+#[cfg(test)] #[path = "tests/o012_startup.rs"] mod o012_startup;
+
 type R<T> = Result<T, Box<dyn std::error::Error>>;
 const REPO: &str = "https://github.com/gpalw/LightTools/releases";
 const EXE: &str = "LightTools.exe";
