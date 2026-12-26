@@ -1,0 +1,32 @@
+name: LightTools distribution (Windows)
+on:
+  pull_request:
+    paths: ['distribution/**', '.github/workflows/distribution.yml']
+  push:
+    branches: [main]
+    paths: ['distribution/**', '.github/workflows/distribution.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  distribution:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: distribution
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Select stable Rust (1.89 or newer)
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup override set stable
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = (rustc --version).Split(' ')[1]
+          if ([version]$version -lt [version]'1.89.0') { throw "Rust $version is too old" }
+      - name: Run all installer and updater tests
+        run: cargo test --locked --bin light-setup
