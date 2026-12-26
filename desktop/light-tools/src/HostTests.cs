@@ -70,11 +70,12 @@ namespace LightTools
             {
                 LightCapture.AiSettingsStore.SharedPath=Path.Combine(root,"ui","api.json");
                 test("embedded API save keeps central settings open",delegate{using(LightCapture.AiSettingsForm form=new LightCapture.AiSettingsForm(LightCapture.AiSettingsStore.CurrentUser(),null,true)){form.TopLevel=false;form.CreateControl();if(!form.SaveForHost()||form.IsDisposed)throw new Exception("save closed editor");if(!File.Exists(LightCapture.AiSettingsStore.SharedPath))throw new Exception("wrong settings path");}});
-                test("central settings renders and selects the shared API tab",delegate{using(SettingsWindow window=new SettingsWindow(new[]{new FixtureTool()},new LightAudio.StartupRegistration(Path.Combine(root,"ui-startup"),"LightTools","轻工具"))){window.SelectPage("api");window.Show();Application.DoEvents();using(Bitmap bitmap=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(root,"settings-api.png"));}window.SelectPage("general");using(Bitmap bitmap=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(root,"settings-general.png"));}window.Close();}});
+                test("central settings renders and selects the shared API tab",delegate{using(SettingsWindow window=new SettingsWindow(new[]{new FixtureTool()},new LoginStartup(Path.Combine(root,"ui-startup"),Application.ExecutablePath))){window.SelectPage("api");window.Show();Application.DoEvents();using(Bitmap bitmap=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(root,"settings-api.png"));}window.SelectPage("general");using(Bitmap bitmap=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(root,"settings-general.png"));}window.Close();}});
             }
             finally{LightCapture.AiSettingsStore.SharedPath=previous;}
             DemandAndConversionTests.Run(test, root);
             TextTests.Run(test, root);
+            LoginStartupTests.Run(test, root);
             report.Add("Result: "+(failures==0?"PASS":"FAIL")+"; failures="+failures);File.WriteAllLines(Path.Combine(root,"host.txt"),report.ToArray());return failures==0?0:1;
         }
     }

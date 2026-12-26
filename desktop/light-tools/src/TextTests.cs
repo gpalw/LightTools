@@ -28,7 +28,7 @@ namespace LightTools
             {
                 int opened = 0;
                 using (Toolkit kit = new Toolkit(delegate { return new Tool(); }, delegate { throw new Exception("audio eagerly loaded"); }, delegate { throw new Exception("conversion eagerly loaded"); }, delegate { opened++; return new Window(); }))
-                using (SettingsWindow settings = new SettingsWindow(kit.Modules, new LightAudio.StartupRegistration(Path.Combine(evidence, "text-startup"), "LightTools", "轻工具")))
+                using (SettingsWindow settings = new SettingsWindow(kit.Modules, new LoginStartup(Path.Combine(evidence, "text-startup"), Application.ExecutablePath)))
                 { settings.SelectPage("text"); Need(kit.DiagnosticState().Contains("text-loaded=False") && kit.BeginExit() && opened == 0, "text window eagerly created"); }
             });
             test("text module is lazy, reused, released on close, and never loaded by diagnostics", delegate
