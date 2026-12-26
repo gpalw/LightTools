@@ -156,7 +156,7 @@
 
 ### O-011 · P0 回退后的可用性校验与恢复（Rust 引导/更新器）
 - 负责：Codex
-- 测试：Claude 写后端测试 `distribution/src/tests/o011_rollback.rs`（分支 `review/claude/O-011-tests`）；实现 PR 里由 Codex 在隔离目录重跑 Issue #13 第 1 项的复现表（首发安装器和主线重编版各一遍）
+- 测试：Claude 写后端测试 `distribution/src/tests/o011_rollback.rs`（分支 `review/claude/O-011-tests`，PR #15）；实现 PR 里由 Codex 在隔离目录重跑 Issue #13 第 1 项的复现表（首发安装器和主线重编版各一遍）
 - 优先级：P0（Issue #13 第 1 项）
 - 状态：待执行（等 Codex 复述）
 - 依赖：GOV-001（PR #14）先合并，评审脚本才会把 Rust 测试当测试文件检查
@@ -190,7 +190,7 @@
 
 ### O-012 · P0 登录启动经过引导程序验签，并统一归属判断
 - 负责：Codex
-- 测试：Claude 写后端测试：C# `desktop/light-tools/src/LoginStartupTests.cs`（同时把三处测试里构造设置窗口的参数改成 `LoginStartup`），Rust `distribution/src/tests/o012_startup.rs`（分支 `review/claude/O-012-tests`）
+- 测试：Claude 写后端测试：C# `desktop/light-tools/src/LoginStartupTests.cs`（同时把三处测试里构造设置窗口的参数改成 `LoginStartup`），Rust `distribution/src/tests/o012_startup.rs`（分支 `review/claude/O-012-tests`，PR #16）
 - 优先级：P0（Issue #13 第 2 项）
 - 状态：待执行（O-011 之后领取；两项代码相互独立）
 - 依赖：GOV-001（PR #14）先合并
