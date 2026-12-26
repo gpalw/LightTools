@@ -125,6 +125,7 @@ namespace LightTools
         internal readonly ConvertTool Convert;
         internal readonly TextTool Text;
         internal readonly TimerTool Timer = new TimerTool();
+        internal Func<string[]> HostDiagnosticState;
         internal readonly List<ILightTool> Modules;
         internal Toolkit(Func<ILightTool> createCapture, Func<IAudioSession> createAudio, Func<IWindowSession> createConversion, Func<IWindowSession> createText = null)
         {

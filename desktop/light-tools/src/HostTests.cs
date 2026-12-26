@@ -75,6 +75,7 @@ namespace LightTools
             finally{LightCapture.AiSettingsStore.SharedPath=previous;}
             DemandAndConversionTests.Run(test, root);
             TextTests.Run(test, root);
+            DiagnosticsTests.Run(test, root);
             report.Add("Result: "+(failures==0?"PASS":"FAIL")+"; failures="+failures);File.WriteAllLines(Path.Combine(root,"host.txt"),report.ToArray());return failures==0?0:1;
         }
     }
