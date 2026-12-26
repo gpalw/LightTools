@@ -1,8 +1,10 @@
 # 轻工具 · LightTools
 
-一套 Windows 托盘工具，默认离线，按需打开。四个工具共用一个入口和设置窗口。
+一套 Windows 托盘工具，默认离线，按需打开。五个工具共用一个入口和设置窗口。
 
-首个公开版本从 1.0.0 开始，此前的 1.x 都是内部版本。
+[下载 Windows 安装器](https://liangwendev.com/lighttoolsdown) · [GitHub 发布页](https://github.com/gpalw/LightTools/releases/latest) · [Rust 安装器和自动更新交接](distribution/README.md)
+
+安装版通过 GitHub 检查更新。便携版不带更新器。
 
 | 工具 | 用法 |
 | --- | --- |
@@ -10,6 +12,7 @@
 | 轻录音 | Alt+V 开始截取电脑播放的声音，再按一次停止并保存为 WAV。 |
 | 轻转换 | 拖入一张图片，在 PNG、JPEG 和 BMP 之间转换并另存。 |
 | 轻文本 | 打开或粘贴 JSON，格式化、压缩、校验，或点击树节点跳到对应原文。也支持 UTF-8 Base64 编码和解码。 |
+| 轻计时 | 置顶计时、循环队列、番茄钟。Alt+T 框选或重读游戏时间，Alt+Shift+T 重选。 |
 
 在 Windows 10/11 x64 上，从仓库根目录运行 PowerShell 命令。构建使用 Windows 自带的 .NET Framework 编译器。
 

@@ -1,6 +1,6 @@
 # 轻工具 / LightTools
 
-轻截图、轻录音、轻转换、轻文本共用一个托盘入口和设置窗口。体积小，用完即走，默认离线。适用于 Windows 10/11 x64，自带的 .NET Framework 4.x 即可运行，无第三方运行库。
+轻截图、轻录音、轻转换、轻文本和轻计时共用一个托盘入口和设置窗口。体积小，用完即走，默认离线。适用于 Windows 10/11 x64，自带的 .NET Framework 4.x 即可运行，无第三方运行库。
 
 ## 获取源码
 
@@ -102,3 +102,15 @@ Get-Content .\desktop\light-tools\VERSION
 `--enable-startup` / `--disable-startup` 控制 LightTools 登录项；`--diagnose` 将不含密钥的状态写入 `%LOCALAPPDATA%\LightTools\runtime.txt`。`--self-test 报告目录` 运行截图、录音与宿主回归。检查使用模拟 HTTP，不发送真实 API 请求。
 
 本版回归包含原 83 项、14 项懒加载/转换检查及 14 项轻文本检查，共 111 项；原截图 57 项、录音 19 项保持通过。转换检查使用假的录音会话与合成图片，实际运行受限工作进程，覆盖九种来源/目标组合、透明度、扩展名欺骗、超限与损坏文件、取消/超时、不覆盖，以及启动/设置/诊断不加载录音和退出等待保存。轻文本检查使用合成 JSON 和 UTF-8 文本。统一自测会把三个模块的数据目录隔离到报告目录内，不读取真实 API 配置或改安装数据。硬件录音、实际登录自启动和真实 API 不在这次验证范围。
+
+## 轻计时
+
+使用 --timer 打开，--timer-quiet 打开但不主动抢焦点。点击数字开始或暂停，+ 和 - 按输入的步长调整秒数。齿轮可设置时长、风格、间隔、队列和 OCR 格式。Alt+T 首次框选并记住区域，后续读取相同位置。Alt+Shift+T 重新框选。游戏时间读取使用 Windows 本地 OCR，需安装相应语言包。首次读取后会短暂跟踪跳秒，避免计时窗口遮挡该区域。
+
+在本目录构建后，分别运行 Windows PowerShell 测试。测试使用合成图像和独立配置，会短时打开测试窗口并可能播放提示音。
+
+~~~powershell
+powershell.exe -NoProfile -MTA -File test-clock.ps1
+powershell.exe -NoProfile -STA -File test-clock-screen.ps1
+powershell.exe -NoProfile -STA -File test-countdown.ps1
+~~~

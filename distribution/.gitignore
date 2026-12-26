@@ -1,0 +1,14 @@
+/target/
+/acceptance*/
+/validation/
+/dist/*
+!/dist/1.3.0/
+/dist/1.3.0/*
+!/dist/1.3.0/i.txt
+*.zip
+*.exe
+*.dpapi
+*.pem
+*.pfx
+*.key
+!public.key
