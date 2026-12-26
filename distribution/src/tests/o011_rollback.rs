@@ -37,6 +37,10 @@ fn feed(root: &Path, ver: &str, key: &SigningKey) -> PathBuf {
     signed(&dir, ver, key);
     dir
 }
+// 线上清单仍在，但程序文件拿不到：实现只要尝试重新下载被跳过的版本，就会以 IO 错误失败。
+fn manifest_only(feed: &Path) {
+    fs::remove_file(feed.join(EXE)).unwrap();
+}
 fn versions(root: &Path) -> String {
     fs::read_to_string(root.join("versions")).unwrap()
 }
@@ -70,6 +74,7 @@ fn rolled_back(label: &str) -> (PathBuf, [u8; 32], PathBuf) {
 #[test]
 fn healthy_rollback_is_reported_and_the_skipped_version_stays_isolated() {
     let (root, public, f13) = rolled_back("healthy");
+    manifest_only(&f13);
     let before = slot_bytes(&root, "1.3.0");
     let outcome = update(&root, &public, Some(&f13), Intent::Check).unwrap();
     assert_eq!(
@@ -101,6 +106,7 @@ fn check_and_verify_agree_when_the_rolled_back_slot_is_unusable() {
         let (root, public, f13) = rolled_back(label);
         let key = signing();
         breaker(&root, &key);
+        manifest_only(&f13);
         let before = slot_bytes(&root, "1.3.0");
         no_usable(update(&root, &public, Some(&f13), Intent::Check), &format!("--check ({label})"));
         no_usable(usable(&root, &public), &format!("--verify ({label})"));
@@ -125,12 +131,14 @@ fn the_installer_repairs_an_unusable_rollback_by_reinstalling_the_latest_release
 #[test]
 fn the_installer_keeps_a_healthy_rollback() {
     let (root, public, f13) = rolled_back("install-keep");
+    manifest_only(&f13);
     let outcome = update(&root, &public, Some(&f13), Intent::Install).unwrap();
     assert_eq!(
         outcome,
         Outcome::RolledBack { active: "1.2.0".into(), skipped: "1.3.0".into() }
     );
     assert_eq!(versions(&root), "1.2.0||1.3.0");
+    assert_eq!(usable(&root, &public).unwrap(), "1.2.0");
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -143,6 +151,7 @@ fn the_current_version_is_reported_and_repaired_when_not_rolled_back() {
     assert_eq!(update(&root, &public, Some(&f13), Intent::Install).unwrap(), Outcome::Installed("1.3.0".into()));
     assert_eq!(update(&root, &public, Some(&f13), Intent::Check).unwrap(), Outcome::Current("1.3.0".into()));
     fs::write(slot(&root, "1.3.0").join(EXE), b"truncated").unwrap();
+    no_usable(usable(&root, &public), "--verify with a damaged current version");
     assert_eq!(update(&root, &public, Some(&f13), Intent::Check).unwrap(), Outcome::Installed("1.3.0".into()));
     assert_eq!(usable(&root, &public).unwrap(), "1.3.0");
     fs::remove_dir_all(&root).unwrap();
@@ -169,11 +178,14 @@ fn rollback_without_a_verifiable_previous_version_reports_no_usable_version() {
     let f13 = feed(&root, "1.3.0", &key);
     update(&root, &public, Some(&f13), Intent::Install).unwrap();
     no_usable(rollback(&root, &public, "1.3.0"), "rollback with an empty previous");
+    assert_eq!(versions(&root), "1.3.0||1.3.0", "a failed rollback must not change state");
     signed(&slot(&root, "1.2.0"), "1.2.0", &key);
     fs::write(root.join("versions"), "1.3.0|1.2.0|1.3.0").unwrap();
     fs::write(slot(&root, "1.2.0").join(EXE), b"broken").unwrap();
     no_usable(rollback(&root, &public, "1.3.0"), "rollback to a broken previous");
     assert_eq!(versions(&root), "1.3.0|1.2.0|1.3.0", "a failed rollback must not change state");
+    assert!(slot(&root, "1.2.0").join(EXE).exists(), "a failed rollback must not delete the previous slot");
+    assert_eq!(usable(&root, &public).unwrap(), "1.3.0", "a failed rollback must leave the current version usable");
     fs::remove_dir_all(&root).unwrap();
 }
 
