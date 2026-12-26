@@ -158,7 +158,8 @@
 - 负责：Codex
 - 测试：Claude 写后端测试 `distribution/src/tests/o011_rollback.rs`（分支 `review/claude/O-011-tests`，PR #15）；实现 PR 里由 Codex 在隔离目录重跑 Issue #13 第 1 项的复现表（首发安装器和主线重编版各一遍）
 - 优先级：P0（Issue #13 第 1 项）
-- 状态：执行中（复述 PR #17 已打 `restate-ok`，2026-12-26；离线复现口径见 #17 的 PO 评论）
+- 状态：完成（2026-12-26，PR #17 合入 `ae4a57d`）
+- 结果：Windows CI 新增 `distribution.yml`，Rust 10/10；#13 第 1 项离线复现 9 组，修复版 `--check` / `--verify` 均返回 1，首发和 `aadb350` 的 `--check` 返回 0，复现首发问题；三个二进制前后哈希不变，真实公钥验签。范围外顺带修复：`links.ps1` 写中文快捷方式名改走 ASCII 临时文件，并展开 8.3 短路径；版本切换后刷新快捷方式失败只记日志。
 - 依赖：GOV-001（PR #14）已合并（`aadb350`）
 - 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`；正式渠道 `light-1.3.0`
 - 内容：
@@ -192,7 +193,8 @@
 - 负责：Codex
 - 测试：Claude 写后端测试：C# `desktop/light-tools/src/LoginStartupTests.cs`（同时把三处测试里构造设置窗口的参数改成 `LoginStartup`），Rust `distribution/src/tests/o012_startup.rs`（分支 `review/claude/O-012-tests`，PR #16）
 - 优先级：P0（Issue #13 第 2 项）
-- 状态：执行中（复述 PR #18 已打 `restate-ok`，2026-12-26；O-011 之后实现，并在 `distribution.yml` 进入 main 后变基）
+- 状态：执行中（复述 PR #18 已打 `restate-ok`；O-011 已合入 `ae4a57d`，#18 先变基到含 `distribution.yml` 和新 `links.ps1` 的 main，再实现并核实 Rust 任务实际运行）
+- 协调：按用户要求（2026-12-26），#18 与 O-003（#11）暂不交叉合并；#18 完成后，PO 再安排 #11 的诊断接入适配。
 - 依赖：GOV-001（PR #14）已合并（`aadb350`）
 - 来源：Issue #13（Codex 2026-12-26）；基线 `95af07a`
 - 内容（登录目标策略见 D-011）：
