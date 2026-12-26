@@ -27,8 +27,10 @@ else
 fi
 
 suffix="$rest"
-is_test()  { [[ "$1" =~ Tests\.cs$ ]]; }
-is_infra() { [[ "$1" =~ ^desktop/[^/]+/test\.ps1$ || "$1" =~ ^\.github/workflows/light-[a-z]+\.yml$ ]]; }
+# 单元测试文件：C# 的 *Tests.cs；Rust 的 distribution/src/tests/*.rs（由 main.rs 的 #[cfg(test)] #[path] 引入）。
+# main.rs 里既有的内联 mod tests 属于历史代码，不按测试文件识别，改动由 PO 在评审时把关。
+is_test()  { [[ "$1" =~ Tests\.cs$ || "$1" =~ ^distribution/src/tests/[^/]+\.rs$ ]]; }
+is_infra() { [[ "$1" =~ ^desktop/[^/]+/test\.ps1$ || "$1" =~ ^\.github/workflows/(light-[a-z]+|distribution)\.yml$ || "$1" =~ ^distribution/env\.ps1$ ]]; }
 
 # 任务负责人：O- 任务看 docs/ORDERS.md 的“负责”，A-/U- 任务属于 Gemini
 owner=""
@@ -61,7 +63,7 @@ if [[ "$suffix" == "-tests" ]]; then
   esac
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue
-    is_test "$f" || err "测试分支只能改单元测试文件（*Tests.cs）：$f"
+    is_test "$f" || err "测试分支只能改单元测试文件（*Tests.cs 或 distribution/src/tests/*.rs）：$f"
   done <<<"$files"
 elif [[ "$agent" != "unknown" ]]; then
   if [[ -n "$owner" && "$owner" != "$agent" ]]; then
@@ -89,6 +91,13 @@ elif [[ "$agent" != "unknown" ]]; then
   if [[ -n "$testbranch" ]]; then
     for f in $(git diff --name-only "$BASE"..."$testbranch"); do
       is_test "$f" && ! git diff --quiet "$testbranch" HEAD -- "$f" && err "缺少测试分支的测试或已被改动：$f"
+      # Rust 测试靠 main.rs 顶层的一行 #[path] 引入；没接上时 cargo test 根本不编译它，检查却会通过。
+      if [[ "$f" =~ ^distribution/src/(tests/[^/]+\.rs)$ ]]; then
+        rel="${BASH_REMATCH[1]}"
+        hook="^#\[cfg\(test\)\][[:space:]]*#\[path[[:space:]]*=[[:space:]]*\"${rel//./\\.}\"\][[:space:]]*mod[[:space:]]+[a-z0-9_]+;[[:space:]]*$"
+        git show HEAD:distribution/src/main.rs 2>/dev/null | grep -Eq "$hook" \
+          || err "distribution/src/main.rs 顶层缺少引入测试的一行：#[cfg(test)] #[path = \"$rel\"] mod <名>;"
+      fi
     done
   fi
 fi
