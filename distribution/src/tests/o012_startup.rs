@@ -93,6 +93,15 @@ fn refresh_keeps_a_bootstrap_link_and_never_touches_other_installations() {
     shell(&r, "refresh").unwrap();
     let (target, _, _) = read_link(&app);
     assert!(same(&target, &other), "another installation's login link was changed to {target}");
+
+    // 另一份引导安装自己 versions.d 里的旧格式链接，同样属于“其他安装”。
+    let foreign = r.join("Other").join("versions.d").join("1.2.0").join(EXE);
+    fs::create_dir_all(foreign.parent().unwrap()).unwrap();
+    fs::write(&foreign, b"other 1.2.0").unwrap();
+    make_link(&app, &foreign, "--startup");
+    shell(&r, "refresh").unwrap();
+    let (target, _, _) = read_link(&app);
+    assert!(same(&target, &foreign), "another installation's legacy link was migrated to {target}");
     fs::remove_dir_all(&r).unwrap();
 }
 
