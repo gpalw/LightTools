@@ -91,6 +91,13 @@ elif [[ "$agent" != "unknown" ]]; then
   if [[ -n "$testbranch" ]]; then
     for f in $(git diff --name-only "$BASE"..."$testbranch"); do
       is_test "$f" && ! git diff --quiet "$testbranch" HEAD -- "$f" && err "缺少测试分支的测试或已被改动：$f"
+      # Rust 测试靠 main.rs 顶层的一行 #[path] 引入；没接上时 cargo test 根本不编译它，检查却会通过。
+      if [[ "$f" =~ ^distribution/src/(tests/[^/]+\.rs)$ ]]; then
+        rel="${BASH_REMATCH[1]}"
+        hook="^#\[cfg\(test\)\][[:space:]]*#\[path[[:space:]]*=[[:space:]]*\"${rel//./\\.}\"\][[:space:]]*mod[[:space:]]+[a-z0-9_]+;[[:space:]]*$"
+        git show HEAD:distribution/src/main.rs 2>/dev/null | grep -Eq "$hook" \
+          || err "distribution/src/main.rs 顶层缺少引入测试的一行：#[cfg(test)] #[path = \"$rel\"] mod <名>;"
+      fi
     done
   fi
 fi
