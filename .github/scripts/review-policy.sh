@@ -27,8 +27,10 @@ else
 fi
 
 suffix="$rest"
-is_test()  { [[ "$1" =~ Tests\.cs$ ]]; }
-is_infra() { [[ "$1" =~ ^desktop/[^/]+/test\.ps1$ || "$1" =~ ^\.github/workflows/light-[a-z]+\.yml$ ]]; }
+# 单元测试文件：C# 的 *Tests.cs；Rust 的 distribution/src/tests/*.rs（由 main.rs 的 #[cfg(test)] #[path] 引入）。
+# main.rs 里既有的内联 mod tests 属于历史代码，不按测试文件识别，改动由 PO 在评审时把关。
+is_test()  { [[ "$1" =~ Tests\.cs$ || "$1" =~ ^distribution/src/tests/[^/]+\.rs$ ]]; }
+is_infra() { [[ "$1" =~ ^desktop/[^/]+/test\.ps1$ || "$1" =~ ^\.github/workflows/(light-[a-z]+|distribution)\.yml$ || "$1" =~ ^distribution/env\.ps1$ ]]; }
 
 # 任务负责人：O- 任务看 docs/ORDERS.md 的“负责”，A-/U- 任务属于 Gemini
 owner=""
@@ -61,7 +63,7 @@ if [[ "$suffix" == "-tests" ]]; then
   esac
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue
-    is_test "$f" || err "测试分支只能改单元测试文件（*Tests.cs）：$f"
+    is_test "$f" || err "测试分支只能改单元测试文件（*Tests.cs 或 distribution/src/tests/*.rs）：$f"
   done <<<"$files"
 elif [[ "$agent" != "unknown" ]]; then
   if [[ -n "$owner" && "$owner" != "$agent" ]]; then
